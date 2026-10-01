@@ -79,7 +79,7 @@ done
 
 cat <<EOF
 
-Ejecute las herramientas desde WORK/ para que sus logs.
+Ejecute las herramientas desde WORK/
 
     cd ${WORK_DIR}
     dc_shell   -f scripts/dc/dc.tcl   | tee dc.log

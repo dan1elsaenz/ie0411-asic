@@ -1,0 +1,251 @@
+##########################################################################################
+# RTL LIST — DUAL-CORE CORTEX-M0 CMSDK SYSTEM
+#
+# PURPOSE
+# -------
+# This file defines the COMPLETE ordered list of Verilog source files used by
+# Design Compiler during RTL analysis.
+#
+# It is derived from Arm's cmsdk_mcu_system_verilog.tcl and adapted for the
+# specific system used in this course.
+#
+# The configuration represented by this file is:
+#
+#   Cortex-M0 core:
+#       AT510 r0p0-03rel2
+#
+#   DMA:
+#       Disabled
+#
+#   Cortex-M0+ MTB / IOP extensions:
+#       Disabled
+#
+#   Processor configuration:
+#       Dual-core Cortex-M0
+#
+#   Debug:
+#       CPU0 keeps the external debug interface
+#       CPU1 debug is disabled
+#
+#   Technology:
+#       SAED05
+#
+#   Shared data SRAM:
+#       4 KiB total
+#       8 x MEMIP1RW512x8 hard macros
+#       2 banks x 4 byte-lane macros per bank
+#
+# STUDENTS:
+#
+# >>> DO NOT MODIFY THE FILE ORDER OR REMOVE RTL FILES <<<
+#
+# Verilog compilation can depend on source ordering. This list has already
+# been organized for the provided project configuration.
+#
+# If Design Compiler reports that an RTL file is missing, verify the project
+# installation and path configuration rather than deleting the file from this
+# list.
+##########################################################################################
+
+
+##########################################################################################
+# DESIGN BACKGROUND
+#
+# The original Arm CMSDK system is adapted here in two important ways.
+#
+# DUAL-CORE ADAPTATION
+# --------------------
+#
+# Two Cortex-M0 processors share the system AHB bus through an AHB master mux.
+#
+# CPU0:
+#   Retains the external debug interface.
+#
+# CPU1:
+#   Participates in normal system operation, but its external debug path is
+#   disabled in this project configuration.
+#
+#
+# SAED05 ADAPTATION
+# -----------------
+#
+# Architectural clock gating is disabled for this educational implementation.
+#
+# Arm's simulation-oriented cm0_acg.v is therefore replaced by the
+# synthesis-safe:
+#
+#       cm0_acg_bypass.v
+#
+# The shared 4 KiB data SRAM is also replaced with SAED05 hard-memory macros:
+#
+#       8 x MEMIP1RW512x8
+#
+# organized as:
+#
+#       2 banks
+#       x
+#       4 byte-wide macros per bank
+#
+#       = 8 SRAM macros
+##########################################################################################
+
+
+##########################################################################################
+# RTL FILE LIST
+#
+# The list is grouped conceptually as:
+#
+#   1. CMSDK peripherals and bus infrastructure
+#   2. CMSDK top-level system RTL
+#   3. Cortex-M0 integration logic
+#   4. Technology-specific clock-gating replacement
+#   5. Cortex-M0 CDC / debug support cells
+#   6. Cortex-M0 processor RTL
+#   7. Cortex-M0 Debug Access Port
+#   8. SAED05 SRAM and project top-level wrappers
+#
+# IMPORTANT:
+#
+# The grouping is explained in comments only. The executable file order below
+# is preserved exactly.
+##########################################################################################
+
+set RTL_LIST [list \
+    ${CMSDK_ROOT}/logical/cmsdk_apb_dualtimers/verilog/cmsdk_apb_dualtimers.v \
+    ${CMSDK_ROOT}/logical/cmsdk_apb_dualtimers/verilog/cmsdk_apb_dualtimers_frc.v \
+    ${CMSDK_ROOT}/logical/cmsdk_apb_watchdog/verilog/cmsdk_apb_watchdog.v \
+    ${CMSDK_ROOT}/logical/cmsdk_apb_watchdog/verilog/cmsdk_apb_watchdog_frc.v \
+    ${CMSDK_ROOT}/logical/cmsdk_ahb_gpio/verilog/cmsdk_ahb_to_iop.v \
+    ${CMSDK_ROOT}/logical/cmsdk_iop_gpio/verilog/cmsdk_iop_gpio.v \
+    ${CMSDK_ROOT}/logical/cmsdk_ahb_gpio/verilog/cmsdk_ahb_gpio.v \
+    ${CMSDK_ROOT}/logical/cmsdk_ahb_slave_mux/verilog/cmsdk_ahb_slave_mux.v \
+    ${CMSDK_ROOT}/logical/cmsdk_ahb_bitband/verilog/cmsdk_ahb_bitband.v \
+    ${CMSDK_ROOT}/logical/cmsdk_ahb_master_mux/verilog/cmsdk_ahb_master_mux.v \
+    ${CMSDK_ROOT}/logical/cmsdk_ahb_to_apb/verilog/cmsdk_ahb_to_apb.v \
+    ${CMSDK_ROOT}/logical/cmsdk_ahb_to_sram/verilog/cmsdk_ahb_to_sram.v \
+    ${CMSDK_ROOT}/logical/cmsdk_apb_slave_mux/verilog/cmsdk_apb_slave_mux.v \
+    ${CMSDK_ROOT}/logical/cmsdk_apb_subsystem/verilog/cmsdk_apb_subsystem.v \
+    ${CMSDK_ROOT}/logical/cmsdk_apb_subsystem/verilog/cmsdk_apb_test_slave.v \
+    ${CMSDK_ROOT}/logical/cmsdk_apb_subsystem/verilog/cmsdk_irq_sync.v \
+    ${CMSDK_ROOT}/logical/cmsdk_apb_timer/verilog/cmsdk_apb_timer.v \
+    ${CMSDK_ROOT}/logical/cmsdk_apb_uart/verilog/cmsdk_apb_uart.v \
+    ${CMSDK_ROOT}/logical/cmsdk_ahb_default_slave/verilog/cmsdk_ahb_default_slave.v \
+    ${CMSDK_ROOT}/systems/cortex_m0_mcu/verilog/cmsdk_ahb_cs_rom_table.v \
+    ${CMSDK_ROOT}/systems/cortex_m0_mcu/verilog/cmsdk_mcu_sysctrl.v \
+    ${CMSDK_ROOT}/systems/cortex_m0_mcu/verilog/cmsdk_mcu_addr_decode.v \
+    ${CMSDK_ROOT}/systems/cortex_m0_mcu/verilog/cmsdk_mcu_system.v \
+    ${CMSDK_ROOT}/systems/cortex_m0_mcu/verilog/cmsdk_mcu_stclkctrl.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0_integration/verilog/CORTEXM0INTEGRATION.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0_integration/verilog/cortexm0_wic.v \
+    ${TECH_RTL_ROOT}/cm0_acg_bypass.v \
+    ${CORTEXM0_ROOT}/logical/models/cells/cm0_dap_cdc_capt_sync.v \
+    ${CORTEXM0_ROOT}/logical/models/cells/cm0_dap_cdc_comb_and_addr.v \
+    ${CORTEXM0_ROOT}/logical/models/cells/cm0_dap_cdc_comb_and_data.v \
+    ${CORTEXM0_ROOT}/logical/models/cells/cm0_dap_cdc_comb_and.v \
+    ${CORTEXM0_ROOT}/logical/models/cells/cm0_dap_cdc_send.v \
+    ${CORTEXM0_ROOT}/logical/models/cells/cm0_dap_cdc_send_addr.v \
+    ${CORTEXM0_ROOT}/logical/models/cells/cm0_dap_cdc_send_data.v \
+    ${CORTEXM0_ROOT}/logical/models/cells/cm0_dap_cdc_send_reset.v \
+    ${CORTEXM0_ROOT}/logical/models/cells/cm0_dap_jt_cdc_comb_and.v \
+    ${CORTEXM0_ROOT}/logical/models/cells/cm0_dap_sw_cdc_capt_reset.v \
+    ${CORTEXM0_ROOT}/logical/models/cells/cm0_dbg_reset_sync.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/CORTEXM0.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_top.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_matrix.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_matrix_sel.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_top_sys.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_top_clk.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_core.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_core_alu.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_core_ctl.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_core_dec.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_core_gpr.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_core_mul.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_core_pfu.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_core_psr.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_core_spu.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_nvic.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_nvic_reg.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_nvic_main.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_top_dbg.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_dbg_bpu.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_dbg_ctl.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_dbg_dwt.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_dbg_if.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0/verilog/cm0_dbg_sel.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0_dap/verilog/CORTEXM0DAP.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0_dap/verilog/cm0_dap_dp_pwr.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0_dap/verilog/cm0_dap_dp_cdc.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0_dap/verilog/cm0_dap_dp.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0_dap/verilog/cm0_dap_ap_mast.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0_dap/verilog/cm0_dap_ap_cdc.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0_dap/verilog/cm0_dap_ap.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0_dap/verilog/cm0_dap_dp_jtag.v \
+    ${CORTEXM0_ROOT}/logical/cortexm0_dap/verilog/cm0_dap_dp_sw.v \
+     ${TECH_RTL_ROOT}/cmsdk_saed05_sram_4k.v \
+    ${TECH_RTL_ROOT}/cmsdk_mcu_system_sram_top.v \
+]
+
+
+##########################################################################################
+# CHECK RTL FILES
+#
+# Before Design Compiler executes analyze, verify that every file listed above
+# actually exists.
+#
+# This provides a much clearer error than allowing RTL analysis to begin with
+# an incomplete project installation.
+#
+# The check works as follows:
+#
+#   1. Assume no files are missing:
+#
+#          missing_rtl = 0
+#
+#   2. Visit every entry in RTL_LIST.
+#
+#   3. Print an ERROR message and set missing_rtl = 1 if a file cannot be
+#      found.
+#
+#   4. Abort the synthesis flow after checking the entire list if at least one
+#      file was missing.
+#
+# Checking the entire list first is useful because the log reports ALL missing
+# files instead of stopping after only the first one.
+#
+# STUDENTS:
+#
+# If this check fails:
+#
+#   - Do NOT delete the missing entry from RTL_LIST.
+#   - Do NOT replace it with another RTL file.
+#
+# First verify:
+#
+#   - CMSDK_ROOT
+#   - CORTEXM0_ROOT
+#   - TECH_RTL_ROOT
+#   - The installed project files
+#
+# >>> STUDENTS: DO NOT MODIFY THIS CHECK <<<
+##########################################################################################
+
+# Fail before analyze if the project installation is incomplete.
+
+set missing_rtl 0
+
+foreach rtl_file $RTL_LIST {
+    if {![file exists $rtl_file]} {
+        puts "ERROR: RTL file not found: $rtl_file"
+        set missing_rtl 1
+    }
+}
+
+if {$missing_rtl} {
+    error "One or more RTL files are missing. Aborting before analyze."
+}
+
+
+##########################################################################################
+# END OF RTL FILE LIST
+##########################################################################################
