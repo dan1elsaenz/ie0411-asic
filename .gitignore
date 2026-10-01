@@ -3,3 +3,12 @@ out/
 
 # MacOS .DS_Store
 .DS_Store
+
+# Tool-generated files
+WORK/
+
+# RTL files
+rtl/
+
+# PDFs
+*.pdf
