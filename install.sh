@@ -52,12 +52,11 @@ info "Enlace: WORK/scripts -> ../scripts"
 # 3. Copia del RTL
 # ---------------------------------------------------------------------------
 
-if [[ -d "${PROJECT_DIR}/rtl/rtl" ]]; then
-    info "RTL ya copiado en rtl/rtl"
+if [[ -d "${PROJECT_DIR}/rtl" ]]; then
+    info "RTL ya copiado en rtl/"
 elif [[ -d "${SHARE_DIR}/rtl" ]]; then
-    mkdir -p "${PROJECT_DIR}/rtl"
-    cp -r "${SHARE_DIR}/rtl" "${PROJECT_DIR}/rtl/"
-    info "RTL copiado en rtl/rtl"
+    cp -r "${SHARE_DIR}/rtl" "${PROJECT_DIR}/rtl"
+    info "RTL copiado en rtl/"
 else
     warn "No se encontró ${SHARE_DIR}/rtl; no se copió el RTL"
 fi
