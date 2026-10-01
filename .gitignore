@@ -1,0 +1,18 @@
+# out dir for LaTeX compilation
+out/
+
+# MacOS .DS_Store
+.DS_Store
+
+# Tool-generated files
+WORK/
+/reports/
+
+# RTL files
+rtl/
+
+# PDFs
+*.pdf
+
+# Administration notes (local only)
+admin.md
