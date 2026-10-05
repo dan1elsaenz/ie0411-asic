@@ -1,0 +1,157 @@
+name: flow
+
+# Ejecuta el flujo DC -> ICC2 en el servidor, en la cuenta de quien lo lanza.
+# Cada integrante tiene su propio runner con su usuario de GitHub como etiqueta.
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "check: runner y ambiente | dc: síntesis | full: DC + ICC2"
+        type: choice
+        options: [check, dc, full]
+        default: check
+
+# Una corrida a la vez por persona
+concurrency:
+  group: flow-${{ github.actor }}
+  cancel-in-progress: false
+
+env:
+  SYNOPSYS_SETUP: /share/synopsys/source_config.sh
+  DESIGN_NAME: cmsdk_mcu_system_sram_top
+
+jobs:
+  flow:
+    name: ${{ inputs.stage }} (${{ github.actor }})
+    runs-on: [self-hosted, "${{ github.actor }}"]
+    timeout-minutes: 480
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          show-progress: false
+
+      - name: Preparar ambiente
+        run: |
+          PROJECT_DIR="$HOME/ie0411/proyecto"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          touch "$RUNNER_TEMP/ci_start"
+
+          if [[ ! -d "$PROJECT_DIR/.git" ]]; then
+              echo "::error::No existe un clone del repositorio en $PROJECT_DIR."
+              exit 1
+          fi
+          cd "$PROJECT_DIR"
+
+          if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
+              echo "::error::$PROJECT_DIR tiene cambios sin commit; la corrida se detuvo sin modificarlos."
+              exit 1
+          fi
+
+          git fetch --quiet "$GITHUB_WORKSPACE" HEAD
+          git checkout --quiet --detach FETCH_HEAD
+
+          source "$SYNOPSYS_SETUP"
+          for tool in dc_shell icc2_shell; do
+              if ! command -v "$tool" > /dev/null; then
+                  echo "::error::$tool no está disponible después de cargar $SYNOPSYS_SETUP."
+                  exit 1
+              fi
+          done
+
+          ./install.sh > /dev/null
+
+      - name: Design Compiler
+        if: inputs.stage != 'check'
+        run: |
+          source "$SYNOPSYS_SETUP"
+          cd "$PROJECT_DIR/WORK"
+
+          if ! CI_FLOW_SCRIPT=scripts/dc/dc.tcl \
+               dc_shell -f "$PROJECT_DIR/ci/run.tcl" < /dev/null > dc.log 2>&1; then
+              tail -n 30 dc.log
+              echo "::error::Design Compiler falló; el log completo está en dc.log."
+              exit 1
+          fi
+
+          for f in "last_DC_results/$DESIGN_NAME.v" "last_DC_results/$DESIGN_NAME.sdc"; do
+              if [[ ! "$f" -nt "$RUNNER_TEMP/ci_start" ]]; then
+                  echo "::error::Design Compiler no generó $f en esta corrida."
+                  exit 1
+              fi
+          done
+          echo "DC_REPORTS=$(readlink -f last_DC_reports)" >> "$GITHUB_ENV"
+
+          n=$(grep -c '^Error' dc.log || true)
+          [[ "$n" -eq 0 ]] || echo "::warning::dc.log contiene $n mensajes de error."
+
+      - name: IC Compiler II
+        if: inputs.stage == 'full'
+        run: |
+          source "$SYNOPSYS_SETUP"
+          cd "$PROJECT_DIR/WORK"
+
+          if ! CI_FLOW_SCRIPT=scripts/icc/icc.tcl \
+               icc2_shell -f "$PROJECT_DIR/ci/run.tcl" < /dev/null > icc2.log 2>&1; then
+              tail -n 30 icc2.log
+              echo "::error::IC Compiler II falló; el log completo está en icc2.log."
+              exit 1
+          fi
+
+          results=$(ls -td -- *__ICC2_results 2>/dev/null | head -1)
+          if [[ -z "$results" || ! "$results/$DESIGN_NAME.pnr.gds" -nt "$RUNNER_TEMP/ci_start" ]]; then
+              echo "::error::IC Compiler II no generó el GDS en esta corrida."
+              exit 1
+          fi
+          echo "ICC2_REPORTS=$PROJECT_DIR/WORK/${results%__ICC2_results}__ICC2_reports" >> "$GITHUB_ENV"
+
+          n=$(grep -c '^Error' icc2.log || true)
+          [[ "$n" -eq 0 ]] || echo "::warning::icc2.log contiene $n mensajes de error."
+
+      - name: Resumen y reportes
+        if: always() && inputs.stage != 'check'
+        run: |
+          out="$RUNNER_TEMP/artifact"
+          mkdir -p "$out"
+
+          {
+              echo "## Resultados del flujo"
+              echo
+              echo "| Etapa | Usuario | Rama | Commit |"
+              echo "|-------|---------|------|--------|"
+              echo "| \`${{ inputs.stage }}\` | ${{ github.actor }} | \`${GITHUB_REF_NAME}\` | \`${GITHUB_SHA::7}\` |"
+              echo
+              if [[ -z "${DC_REPORTS:-}" ]]; then
+                  echo "Design Compiler no terminó, por lo que esta corrida no generó reportes."
+              else
+                  "$PROJECT_DIR/ci/metrics.sh" "$PROJECT_DIR/scripts/project_config.tcl" \
+                      "$DC_REPORTS" "${ICC2_REPORTS:-}"
+              fi
+          } > "$out/resumen.md"
+          cat "$out/resumen.md" >> "$GITHUB_STEP_SUMMARY"
+
+          cd "$PROJECT_DIR/WORK"
+          for log in dc.log icc2.log; do
+              [[ "$log" -nt "$RUNNER_TEMP/ci_start" ]] && cp "$log" "$out/"
+          done
+          [[ -n "${DC_REPORTS:-}" ]]   && cp -r "$DC_REPORTS"   "$out/DC_reports"
+          [[ -n "${ICC2_REPORTS:-}" ]] && cp -r "$ICC2_REPORTS" "$out/ICC2_reports"
+
+          printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(date '+%F %T')" "${GITHUB_SHA::7}" "$GITHUB_REF_NAME" \
+              "${{ inputs.stage }}" "${{ job.status }}" "${ICC2_REPORTS:-${DC_REPORTS:-}}" \
+              >> runs.tsv
+
+      - name: Subir reportes
+        if: always() && inputs.stage != 'check'
+        uses: actions/upload-artifact@v4
+        with:
+          name: reportes-${{ github.actor }}-${{ inputs.stage }}-${{ github.run_number }}
+          path: ${{ runner.temp }}/artifact
+          retention-days: 14
+          if-no-files-found: warn
