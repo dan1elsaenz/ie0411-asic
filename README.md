@@ -10,12 +10,15 @@ proyecto/
 ├── ci/             Scripts de integración continua
 ├── .githooks/      Validación de mensajes de commit
 ├── .gitmessage     Plantilla de mensajes de commit
-├── install.sh      Preparación del ambiente de trabajo
+├── install.sh      Preparación del ambiente de trabajo en merry
+├── bootstrap.sh    Configuración del clone en la computadora personal
 ├── rtl/            Copia del RTL del curso
 └── WORK/           Archivos generados por las herramientas
 ```
 
 ## Instalación
+
+### En `merry`
 
 El repositorio debe clonarse en `~/ie0411/proyecto`, ya que los scripts del
 flujo usan esa ruta.
@@ -25,6 +28,19 @@ git clone git@github.com:dan1elsaenz/ie0411-proyecto.git ~/ie0411/proyecto
 cd ~/ie0411/proyecto
 ./install.sh
 ```
+
+### En la computadora personal
+
+Los cambios se hacen en un clone local, en cualquier ubicación:
+
+```bash
+git clone git@github.com:dan1elsaenz/ie0411-proyecto.git
+cd ie0411-proyecto
+./bootstrap.sh <usuario-github>
+```
+
+> [!NOTE]
+> `bootstrap.sh` activa la plantilla y la validación de mensajes de commit, y crea la rama de trabajo `<usuario-github>/dev` a partir de `main` (o la descarga si ya existe en GitHub).
 
 ## Ejecución del flujo
 
@@ -65,18 +81,13 @@ Cada integrante trabaja en una rama propia, `<usuario-github>/dev`, creada a par
 Cada experimento es un commit en esa rama:
 
 ```bash
-git switch main && git pull
-git switch -c dan1elsaenz/dev
-git push -u origin dan1elsaenz/dev
-```
-
-```bash
-git switch dan1elsaenz/dev
-git commit -s -a
+git switch dan1elsaenz/dev  # Si ya existe
+# ...
+git commit -s
 git push
 ```
 
-Cada corrida queda asociada al commit que la generó, por lo que el historial de la rama funciona como registro de los experimentos.
+> Cada corrida queda asociada al commit que la generó, por lo que el historial de la rama funciona como registro de los experimentos.
 
 ### Mensajes de commit
 
@@ -90,15 +101,10 @@ Cambio: CLOCK_PERIOD_NS de 20.0 a 10.0
 Hipótesis: el diseño cierra timing sin violaciones de setup
 ```
 
-La plantilla y la validación se activan una vez en el clone local:
-
-```bash
-git config commit.template .gitmessage
-git config core.hooksPath .githooks
-```
-
 > [!NOTE]
-> Con la plantilla activa, `git commit` abre el editor con las secciones listas para completar. Si falta alguna, el commit se rechaza. Los commits que no modifican `scripts/` no se validan.
+> Con la configuración de `bootstrap.sh`, `git commit` abre el editor con las secciones listas para completar.
+> Si falta alguna, el commit se rechaza.
+> Los commits que no modifican `scripts/` no se validan.
 
 Los cambios acumulados respecto a la configuración inicial se obtienen con:
 
