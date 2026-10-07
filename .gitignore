@@ -12,3 +12,6 @@ rtl/
 
 # PDFs
 *.pdf
+
+# Administration notes (local only)
+admin.md
