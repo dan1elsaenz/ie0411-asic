@@ -40,7 +40,6 @@ jobs:
       - name: Preparar ambiente
         run: |
           PROJECT_DIR="$HOME/ie0411/proyecto"
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           touch "$RUNNER_TEMP/ci_start"
 
           if [[ ! -d "$PROJECT_DIR/.git" ]]; then
@@ -66,6 +65,9 @@ jobs:
           done
 
           ./install.sh > /dev/null
+
+          # Si el ambiente quedó listo
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Design Compiler
         if: inputs.stage != 'check'
@@ -115,7 +117,7 @@ jobs:
           [[ "$n" -eq 0 ]] || echo "::warning::icc2.log contiene $n mensajes de error."
 
       - name: Resumen y reportes
-        if: always() && inputs.stage != 'check'
+        if: always() && inputs.stage != 'check' && env.PROJECT_DIR != ''
         run: |
           out="$RUNNER_TEMP/artifact"
           mkdir -p "$out"
@@ -148,7 +150,7 @@ jobs:
               >> runs.tsv
 
       - name: Subir reportes
-        if: always() && inputs.stage != 'check'
+        if: always() && inputs.stage != 'check' && env.PROJECT_DIR != ''
         uses: actions/upload-artifact@v4
         with:
           name: reportes-${{ github.actor }}-${{ inputs.stage }}-${{ github.run_number }}
