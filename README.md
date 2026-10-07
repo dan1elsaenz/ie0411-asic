@@ -59,17 +59,31 @@ Se realiza una sola vez por persona, en `merry`.
 
 ### Ramas de trabajo
 
-Cada experimento se desarrolla en una rama propia, creada a partir de `main`, con el formato `<usuario-github>/<experimento>`:
+Cada integrante trabaja en una rama propia, `<usuario-github>/dev`, creada a partir de `main`.
+Cada experimento es un commit en esa rama:
 
 ```bash
 git switch main && git pull
-git switch -c dan1elsaenz/periodo-10ns
-git commit -s -m "feat: reduce clock period to 10 ns"
+git switch -c dan1elsaenz/dev
+git push -u origin dan1elsaenz/dev
+```
+
+```bash
+git switch dan1elsaenz/dev
+git commit -s -am "feat: reduce clock period to 10 ns"
 git push
 ```
 
+Cada corrida queda asociada al commit que la generó, por lo que el historial de la rama funciona como registro de los experimentos.
+
+| Resultado del experimento | Acción                                                              |
+| ------------------------- | ------------------------------------------------------------------- |
+| No funcionó               | `git revert <commit>`: recupera la configuración anterior al commit |
+| Funcionó                  | Se conserva y el siguiente experimento parte de él                  |
+| Aceptado por el grupo     | Se integra a `main` mediante un PR                                  |
+
 > [!NOTE]
-> Los cambios se hacen en la máquina local y se integran a `main` mediante un PR únicamente si fueron aceptados por el grupo.
+> Para comparar alternativas independientes desde un mismo punto de partida, se usa una rama temporal que se elimina al terminar:
 
 ### Uso
 
@@ -89,6 +103,6 @@ En _Actions > flow > Run workflow_, seleccionar la rama y la etapa:
 
 - El workflow deja `~/ie0411/proyecto` en el commit de la corrida (HEAD
   separado). Para volver a una rama: `git switch <rama>`.
-- Si el clone tiene cambios sin commit, la corrida se detiene sin modificarlos.
+- Si en `merry` tiene cambios sin commit (por ejemplo, trabajo local en el servidor), la corrida se detiene sin modificarlos.
 - `WORK/runs.tsv` registra cada corrida con su fecha, commit, rama, etapa,
   estado y directorio de reportes.
