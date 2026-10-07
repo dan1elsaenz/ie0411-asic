@@ -8,6 +8,8 @@ Repositorio para el proyecto del curso IE0411: Diseño VLSI.
 proyecto/
 ├── scripts/        Scripts del flujo
 ├── ci/             Scripts de integración continua
+├── .githooks/      Validación de mensajes de commit
+├── .gitmessage     Plantilla de mensajes de commit
 ├── install.sh      Preparación del ambiente de trabajo
 ├── rtl/            Copia del RTL del curso
 └── WORK/           Archivos generados por las herramientas
@@ -70,11 +72,39 @@ git push -u origin dan1elsaenz/dev
 
 ```bash
 git switch dan1elsaenz/dev
-git commit -s -am "feat: reduce clock period to 10 ns"
+git commit -s -a
 git push
 ```
 
 Cada corrida queda asociada al commit que la generó, por lo que el historial de la rama funciona como registro de los experimentos.
+
+### Mensajes de commit
+
+Los commits que modifican `scripts/` deben documentar el experimento con las secciones `Problema`, `Cambio` e `Hipótesis`:
+
+```
+feat: reduce clock period to 10 ns
+
+Problema: el período de 20 ns está lejos del objetivo de 5 ns
+Cambio: CLOCK_PERIOD_NS de 20.0 a 10.0
+Hipótesis: el diseño cierra timing sin violaciones de setup
+```
+
+La plantilla y la validación se activan una vez en el clone local:
+
+```bash
+git config commit.template .gitmessage
+git config core.hooksPath .githooks
+```
+
+> [!NOTE]
+> Con la plantilla activa, `git commit` abre el editor con las secciones listas para completar. Si falta alguna, el commit se rechaza. Los commits que no modifican `scripts/` no se validan.
+
+Los cambios acumulados respecto a la configuración inicial se obtienen con:
+
+```bash
+git diff baseline -- scripts/
+```
 
 | Resultado del experimento | Acción                                                              |
 | ------------------------- | ------------------------------------------------------------------- |
@@ -83,7 +113,7 @@ Cada corrida queda asociada al commit que la generó, por lo que el historial de
 | Aceptado por el grupo     | Se integra a `main` mediante un PR                                  |
 
 > [!NOTE]
-> Para comparar alternativas independientes desde un mismo punto de partida, se usa una rama temporal que se elimina al terminar:
+> Para comparar alternativas independientes desde un mismo punto de partida, se usa una rama temporal que se elimina al terminar.
 
 ### Uso
 
