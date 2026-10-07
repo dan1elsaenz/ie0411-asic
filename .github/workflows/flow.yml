@@ -123,9 +123,9 @@ jobs:
           {
               echo "## Resultados del flujo"
               echo
-              echo "| Etapa | Usuario | Rama | Commit |"
-              echo "|-------|---------|------|--------|"
-              echo "| \`${{ inputs.stage }}\` | ${{ github.actor }} | \`${GITHUB_REF_NAME}\` | \`${GITHUB_SHA::7}\` |"
+              printf "Etapa\tUsuario\tRama\tCommit\n\`%s\`\t%s\t\`%s\`\t\`%s\`\n" \
+                  "${{ inputs.stage }}" "${{ github.actor }}" "$GITHUB_REF_NAME" "${GITHUB_SHA::7}" \
+                  | "$PROJECT_DIR/ci/md_table.sh"
               echo
               if [[ -z "${DC_REPORTS:-}" ]]; then
                   echo "Design Compiler no terminó, por lo que esta corrida no generó reportes."

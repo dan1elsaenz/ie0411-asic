@@ -12,6 +12,7 @@ CONFIG="$1"
 DC_DIR="$2"
 ICC2_DIR="${3:-}"
 DESIGN="cmsdk_mcu_system_sram_top"
+TABLE="$(dirname "$0")/md_table.sh"
 
 # Valor o "n/d" si no se pudo extraer
 value() {
@@ -41,17 +42,15 @@ if [[ -f "$dc_qor" ]]; then
     dc_hold=$(awk  '/Design \(Hold\)  WNS:/ { print $NF }' "$dc_qor")
     dc_area=$(awk  '/Total cell area:/      { print $4 }'  "${DC_DIR}/${DESIGN}.area.rpt" 2>/dev/null)
 
-    cat <<EOF
-### Síntesis (DC)
-
-| Métrica                        | Valor |
-|--------------------------------|-------|
-| WNS de setup (ns)              | $(value "$dc_wns") |
-| Caminos con violación de setup | $(value "$dc_setup") |
-| Caminos con violación de hold  | $(value "$dc_hold") |
-| Área total de celdas (um2)     | $(value "$dc_area") |
-
-EOF
+    printf '### Síntesis (DC)\n\n'
+    {
+        printf 'Métrica\tValor\n'
+        printf 'WNS de setup (ns)\t%s\n'              "$(value "$dc_wns")"
+        printf 'Caminos con violación de setup\t%s\n' "$(value "$dc_setup")"
+        printf 'Caminos con violación de hold\t%s\n'  "$(value "$dc_hold")"
+        printf 'Área total de celdas (um2)\t%s\n'     "$(value "$dc_area")"
+    } | "$TABLE"
+    printf '\n'
 fi
 
 # ---------------------------------------------------------------------------
@@ -86,19 +85,20 @@ power=$(awk -v d="$DESIGN" '
 drc=$(awk -F= '/Total number of DRCs/ { gsub(/ /, "", $2); n = $2 } END { print n }' \
     "${ICC2_DIR}/${DESIGN}.routes.rpt" 2>/dev/null)
 
-cat <<EOF
-### Implementación física (ICC2)
+printf '### Implementación física (ICC2)\n\n'
+{
+    printf 'Especificación\tObtenido\tRequerimiento\tEstado\n'
+    printf 'Violaciones de hold\t%s\t0\t%s\n'                "$(value "$hold")"   "$(check "$hold" 0 eq)"
+    printf 'Violaciones de setup\t%s\t0\t%s\n'               "$(value "$setup")"  "$(check "$setup" 0 eq)"
+    printf 'SRAM macros\t%s\t8\t%s\n'                        "$(value "$sram")"   "$(check "$sram" 8 eq)"
+    printf "IR drop VDD / VSS\tVer \`ir_drop.tcl\`\t< 20 mV\tManual\n"
+    printf 'Utilización (%%)\t%s\t> 40\t%s\n'                "$(value "$util")"   "$(check "$util" 40 gt)"
+    printf 'Potencia total (mW)\t%s\t< 4\t%s\n'              "$(value "$power")"  "$(check "$power" 4 lt)"
+    printf 'Período de reloj (ns)\t%s\t< 5\t%s\n'            "$(value "$period")" "$(check "$period" 5 lt)"
+    printf 'Violaciones de enrutamiento (DRC)\t%s\t< 80\t%s\n' "$(value "$drc")"  "$(check "$drc" 80 lt)"
+} | "$TABLE"
 
-| Especificación                    | Obtenido | Requerimiento | Estado |
-|-----------------------------------|----------|---------------|--------|
-| Violaciones de hold               | $(value "$hold") | 0 | $(check "$hold" 0 eq) |
-| Violaciones de setup              | $(value "$setup") | 0 | $(check "$setup" 0 eq) |
-| SRAM macros                       | $(value "$sram") | 8 | $(check "$sram" 8 eq) |
-| IR drop VDD / VSS                 | Ver \`ir_drop.tcl\` | < 20 mV | Manual |
-| Utilización (%)                   | $(value "$util") | > 40 | $(check "$util" 40 gt) |
-| Potencia total (mW)               | $(value "$power") | < 4 | $(check "$power" 4 lt) |
-| Período de reloj (ns)             | $(value "$period") | < 5 | $(check "$period" 5 lt) |
-| Violaciones de enrutamiento (DRC) | $(value "$drc") | < 80 | $(check "$drc" 80 lt) |
+cat <<EOF
 
 Peor slack de setup: $(value "$wns") ns.
 EOF
