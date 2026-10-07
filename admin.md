@@ -19,7 +19,7 @@ gh api repos/dan1elsaenz/ie0411-proyecto/actions/runners \
     --jq '.runners[] | [.name, .status, ([.labels[].name] | join(","))] | @tsv'
 ```
 
-También se puede consultar en *Settings > Actions > Runners*.
+También se puede consultar en _Settings > Actions > Runners_.
 
 GitHub elimina automáticamente un runner que pasa más de 14 días sin
 conectarse. En ese caso, el integrante debe registrarlo de nuevo con un token

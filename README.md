@@ -6,11 +6,11 @@ Repositorio para el proyecto del curso IE0411: Diseño VLSI.
 
 ```
 proyecto/
-├── scripts/        Scripts del flujo (DC e ICC2)
+├── scripts/        Scripts del flujo
 ├── ci/             Scripts de integración continua
 ├── install.sh      Preparación del ambiente de trabajo
-├── rtl/            Copia del RTL del curso (no versionada)
-└── WORK/           Archivos generados por las herramientas (no versionada)
+├── rtl/            Copia del RTL del curso
+└── WORK/           Archivos generados por las herramientas
 ```
 
 ## Instalación
