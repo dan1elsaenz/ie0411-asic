@@ -92,7 +92,7 @@ jobs:
           echo "DC_REPORTS=$(readlink -f last_DC_reports)" >> "$GITHUB_ENV"
 
           n=$(grep -c '^Error' dc.log || true)
-          [[ "$n" -eq 0 ]] || echo "::warning::dc.log contiene $n mensajes de error."
+          [[ "$n" -eq 0 ]] || echo "::warning::dc.log contiene líneas de error ($n)."
 
       - name: IC Compiler II
         if: inputs.stage == 'full'
@@ -116,7 +116,7 @@ jobs:
           echo "ICC2_REPORTS=$PROJECT_DIR/WORK/${results%__ICC2_results}__ICC2_reports" >> "$GITHUB_ENV"
 
           n=$(grep -c '^Error' icc2.log || true)
-          [[ "$n" -eq 0 ]] || echo "::warning::icc2.log contiene $n mensajes de error."
+          [[ "$n" -eq 0 ]] || echo "::warning::icc2.log contiene líneas de error ($n)."
 
       - name: Resumen y reportes
         if: always() && inputs.stage != 'check' && env.PROJECT_DIR != ''
