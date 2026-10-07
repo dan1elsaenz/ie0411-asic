@@ -74,6 +74,7 @@ jobs:
         run: |
           source "$SYNOPSYS_SETUP"
           cd "$PROJECT_DIR/WORK"
+          echo "DC_LOG=$PWD/dc.log" >> "$GITHUB_ENV"
 
           if ! CI_FLOW_SCRIPT=scripts/dc/dc.tcl \
                dc_shell -f "$PROJECT_DIR/ci/run.tcl" < /dev/null > dc.log 2>&1; then
@@ -98,6 +99,7 @@ jobs:
         run: |
           source "$SYNOPSYS_SETUP"
           cd "$PROJECT_DIR/WORK"
+          echo "ICC2_LOG=$PWD/icc2.log" >> "$GITHUB_ENV"
 
           if ! CI_FLOW_SCRIPT=scripts/icc/icc.tcl \
                icc2_shell -f "$PROJECT_DIR/ci/run.tcl" < /dev/null > icc2.log 2>&1; then
@@ -138,16 +140,14 @@ jobs:
           } > "$out/resumen.md"
           cat "$out/resumen.md" >> "$GITHUB_STEP_SUMMARY"
 
-          cd "$PROJECT_DIR/WORK"
-          for log in dc.log icc2.log; do
-              [[ "$log" -nt "$RUNNER_TEMP/ci_start" ]] && cp "$log" "$out/"
-          done
+          [[ -f "${DC_LOG:-}" ]]       && cp "$DC_LOG"         "$out/"
+          [[ -f "${ICC2_LOG:-}" ]]     && cp "$ICC2_LOG"       "$out/"
           [[ -n "${DC_REPORTS:-}" ]]   && cp -r "$DC_REPORTS"   "$out/DC_reports"
           [[ -n "${ICC2_REPORTS:-}" ]] && cp -r "$ICC2_REPORTS" "$out/ICC2_reports"
 
           printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(date '+%F %T')" "${GITHUB_SHA::7}" "$GITHUB_REF_NAME" \
               "${{ inputs.stage }}" "${{ job.status }}" "${ICC2_REPORTS:-${DC_REPORTS:-}}" \
-              >> runs.tsv
+              >> "$PROJECT_DIR/WORK/runs.tsv"
 
       - name: Subir reportes
         if: always() && inputs.stage != 'check' && env.PROJECT_DIR != ''
