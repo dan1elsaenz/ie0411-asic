@@ -1,0 +1,12 @@
+<tipo>: <resumen>
+
+Problema:
+Cambio:
+Hipótesis:
+
+# Las secciones son obligatorias si el commit modifica scripts/:
+#   Problema:  qué problema o métrica se intenta mejorar
+#   Cambio:    qué parámetro o aspecto del diseño se modificó
+#   Hipótesis: qué resultado se espera
+#
+# En los demás commits, las secciones vacías se eliminan automáticamente.
