@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+#
+# Valida el mensaje de los commits que modifican scripts/ que deben incluir las
+# secciones Problema, Cambio e Hipótesis.
+# En los demás commits elimina las secciones vacías de la plantilla.
+#
+# Se activa con:
+#   git config core.hooksPath .githooks
+
+msg_file="$1"
+SECTIONS=(Problema Cambio Hipótesis)
+
+# Mensaje sin comentarios ni el diff
+body() {
+    sed '/^# -\{24\} >8 -\{24\}$/,$d' "$msg_file" | grep -v '^#'
+}
+
+# Una sección es válida si tiene texto en su línea o en las siguientes
+has_content() {
+    body | awk -v s="$1" '
+        found {
+            if ($0 ~ /^[[:space:]]*$/) next
+            if ($0 ~ /^(Problema|Cambio|Hipótesis):/) exit
+            if ($0 ~ /^[A-Za-z-]+-[Bb]y:/) exit
+            ok = 1; exit
+        }
+        index($0, s ":") == 1 {
+            rest = $0
+            sub("^" s ":", "", rest)
+            gsub(/^[ \t]+|[ \t]+$/, "", rest)
+            if (rest != "") { ok = 1; exit }
+            found = 1
+        }
+        END { exit ok ? 0 : 1 }'
+}
+
+subject=$(body | sed -n '/[^[:space:]]/{p;q;}')
+
+if git diff --cached --name-only | grep -q '^scripts/' \
+   && [[ ! "$subject" =~ ^(Merge|Revert) ]]; then
+
+    missing=()
+    for section in "${SECTIONS[@]}"; do
+        has_content "$section" || missing+=("$section")
+    done
+
+    if (( ${#missing[@]} > 0 )); then
+        cat >&2 <<EOF
+[ERROR] El commit modifica scripts/ y debe documentar el experimento.
+        Secciones faltantes o vacías: ${missing[*]}
+
+        Problema:  qué problema o métrica se intenta mejorar
+        Cambio:    qué parámetro o aspecto del diseño se modificó
+        Hipótesis: qué resultado se espera
+EOF
+        exit 1
+    fi
+    exit 0
+fi
+
+# Commits que no son experimentos
+empty=()
+for section in "${SECTIONS[@]}"; do
+    has_content "$section" || empty+=("$section")
+done
+(( ${#empty[@]} > 0 )) || exit 0
+
+pattern="^($(IFS='|'; echo "${empty[*]}")):[[:space:]]*$"
+tmp=$(mktemp)
+grep -vE "$pattern" "$msg_file" | git stripspace > "$tmp"
+cat "$tmp" > "$msg_file"
+rm -f "$tmp"
