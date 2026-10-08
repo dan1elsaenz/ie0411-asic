@@ -131,6 +131,9 @@ En _Actions > flow > Run workflow_, seleccionar la rama y la etapa:
 | `dc`    | Síntesis lógica                                                  |
 | `full`  | Síntesis lógica e implementación física (DC + ICC2)              |
 
+El campo opcional `descripcion` define el nombre de la corrida en la lista de Actions, por ejemplo `[dc] E1 período 5 ns`.
+Si se deja vacío, se usa el nombre de la rama.
+
 > [!NOTE]
 > Al finalizar, la página de la corrida muestra un resumen con las métricas de la Tabla 1 del enunciado.
 > Ese mismo resumen (`resumen.md`), los reportes y los logs quedan disponibles como artifact durante 14 días.

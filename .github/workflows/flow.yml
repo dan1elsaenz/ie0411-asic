@@ -3,6 +3,8 @@ name: flow
 # Ejecuta el flujo DC -> ICC2 en el servidor, en la cuenta de quien lo lanza.
 # Cada integrante tiene su propio runner con su usuario de GitHub como etiqueta.
 
+run-name: "[${{ inputs.stage }}] ${{ inputs.descripcion || github.ref_name }}"
+
 on:
   workflow_dispatch:
     inputs:
@@ -11,6 +13,10 @@ on:
         type: choice
         options: [check, dc, full]
         default: check
+      descripcion:
+        description: "Descripción de la corrida"
+        type: string
+        required: false
 
 # Una corrida a la vez por persona
 concurrency:
