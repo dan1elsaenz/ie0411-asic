@@ -74,6 +74,7 @@ jobs:
 
           # Si el ambiente quedó listo
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
 
       - name: Design Compiler
         if: inputs.stage != 'check'
@@ -159,7 +160,7 @@ jobs:
         if: always() && inputs.stage != 'check' && env.PROJECT_DIR != ''
         uses: actions/upload-artifact@v4
         with:
-          name: reportes-${{ github.actor }}-${{ inputs.stage }}-${{ github.run_number }}
+          name: reportes-${{ github.actor }}-${{ inputs.stage }}-${{ env.SHORT_SHA }}-${{ github.run_number }}
           path: ${{ runner.temp }}/artifact
           retention-days: 14
           if-no-files-found: warn
