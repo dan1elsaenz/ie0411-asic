@@ -625,6 +625,25 @@ create_keepout_margin \
 ##########################################################################################
 
 
+# SRAM rotadas 90 grados en dos bancos laterales. 
+
+set SRAM_X_UM   {21.000 249.000}
+set SRAM_Y_UM   {20.160 62.160 104.160 146.160}
+set SRAM_ORIENT {R90 R270}
+
+foreach bank {0 1} x $SRAM_X_UM orient $SRAM_ORIENT {
+    foreach lane {0 1 2 3} y $SRAM_Y_UM {
+        set macro [get_cells u_data_sram/u_sram_b${bank}_l${lane}]
+
+        set_cell_location \
+            -coordinates [list $x $y] \
+            -orientation $orient \
+            -fixed \
+            $macro
+    }
+}
+
+
 ##########################################################################################
 # INITIAL FLOORPLAN PLACEMENT
 #
