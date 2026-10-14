@@ -625,23 +625,26 @@ create_keepout_margin \
 ##########################################################################################
 
 
-# SRAM rotadas 90 grados en dos bancos laterales. 
+# Dos filas de 4 SRAM sin rotacion de 90 grados
+# Orientaciones alternadas MY / R0
 
-set SRAM_X_UM   {21.000 249.000}
-set SRAM_Y_UM   {20.160 62.160 104.160 146.160}
-set SRAM_ORIENT {R90 R270}
+# Coordenadas relativas al core
+set SRAM_X_UM   {0.840 48.000 91.680 138.504}
+set SRAM_Y_UM   {0.672 80.472}
+set SRAM_ORIENT {MY R0 MY R0}
 
-foreach bank {0 1} x $SRAM_X_UM orient $SRAM_ORIENT {
-    foreach lane {0 1 2 3} y $SRAM_Y_UM {
-        set macro [get_cells u_data_sram/u_sram_b${bank}_l${lane}]
-
+foreach bank {0 1} y $SRAM_Y_UM {
+    foreach lane {0 1 2 3} x $SRAM_X_UM orient $SRAM_ORIENT {
         set_cell_location \
-            -coordinates [list $x $y] \
+            -coordinates [list \
+                [expr {$CORE_OFFSET_X_UM + $x}] \
+                [expr {$CORE_OFFSET_Y_UM + $y}]] \
             -orientation $orient \
             -fixed \
-            $macro
+            [get_cells u_data_sram/u_sram_b${bank}_l${lane}]
     }
 }
+
 
 
 ##########################################################################################
