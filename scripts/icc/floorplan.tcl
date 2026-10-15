@@ -625,25 +625,43 @@ create_keepout_margin \
 ##########################################################################################
 
 
-# Dos filas de 4 SRAM sin rotacion de 90 grados
-# Orientaciones alternadas MY / R0
 
-# Coordenadas relativas al core
-set SRAM_X_UM   {0.840 48.000 91.680 138.504}
-set SRAM_Y_UM   {0.672 80.472}
+# ============================================================
+# SRAM COMPACT PLACEMENT - ITERACION 2
+# 2 bancos x 4 SRAM
+# CORE: 166.560 x 158.760 um
+# ============================================================
+
+
+set SRAM_X_UM {1.200 43.392 85.584 127.776}
+set SRAM_Y_UM {1.008 85.848}
 set SRAM_ORIENT {MY R0 MY R0}
 
+
 foreach bank {0 1} y $SRAM_Y_UM {
-    foreach lane {0 1 2 3} x $SRAM_X_UM orient $SRAM_ORIENT {
+
+    foreach lane {0 1 2 3} \
+        x $SRAM_X_UM \
+        orient $SRAM_ORIENT {
+
+        set macro [get_cells \
+            u_data_sram/u_sram_b${bank}_l${lane}]
+
+        set x_abs [expr {$CORE_OFFSET_X_UM + $x}]
+        set y_abs [expr {$CORE_OFFSET_Y_UM + $y}]
+
         set_cell_location \
-            -coordinates [list \
-                [expr {$CORE_OFFSET_X_UM + $x}] \
-                [expr {$CORE_OFFSET_Y_UM + $y}]] \
+            -coordinates [list $x_abs $y_abs] \
             -orientation $orient \
             -fixed \
-            [get_cells u_data_sram/u_sram_b${bank}_l${lane}]
+            $macro
+
     }
 }
+
+
+
+
 
 
 
