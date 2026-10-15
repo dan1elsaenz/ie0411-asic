@@ -129,6 +129,7 @@ En _Actions > flow > Run workflow_, seleccionar la rama y la etapa:
 | ------- | ---------------------------------------------------------------- |
 | `check` | Verifica el runner y el ambiente de Synopsys, sin usar licencias |
 | `dc`    | Síntesis lógica                                                  |
+| `place` | DC y ICC2 hasta placement                                        |
 | `full`  | Síntesis lógica e implementación física (DC + ICC2)              |
 
 El campo opcional `descripcion` define el nombre de la corrida en la lista de Actions, por ejemplo `[dc] E1 período 5 ns`.

@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "check: runner y ambiente | dc: síntesis | full: DC + ICC2"
+        description: "check | dc | place | full"
         type: choice
-        options: [check, dc, full]
+        options: [check, dc, place, full]
         default: check
       descripcion:
         description: "Descripción de la corrida"
@@ -102,13 +102,16 @@ jobs:
           [[ "$n" -eq 0 ]] || echo "::warning::dc.log contiene líneas de error ($n)."
 
       - name: IC Compiler II
-        if: inputs.stage == 'full'
+        if: inputs.stage == 'place' || inputs.stage == 'full'
         run: |
           source "$SYNOPSYS_SETUP"
           cd "$PROJECT_DIR/WORK"
           echo "ICC2_LOG=$PWD/icc2.log" >> "$GITHUB_ENV"
 
-          if ! CI_FLOW_SCRIPT=scripts/icc/icc.tcl \
+          flow_script=scripts/icc/icc.tcl
+          [[ "${{ inputs.stage }}" == place ]] && flow_script=../ci/place.tcl
+
+          if ! CI_FLOW_SCRIPT=$flow_script \
                icc2_shell -f "$PROJECT_DIR/ci/run.tcl" < /dev/null > icc2.log 2>&1; then
               tail -n 30 icc2.log
               echo "::error::IC Compiler II falló; el log completo está en icc2.log."
@@ -116,11 +119,19 @@ jobs:
           fi
 
           results=$(ls -td -- *__ICC2_results 2>/dev/null | head -1)
-          if [[ -z "$results" || ! "$results/$DESIGN_NAME.pnr.gds" -nt "$RUNNER_TEMP/ci_start" ]]; then
-              echo "::error::IC Compiler II no generó el GDS en esta corrida."
-              exit 1
+          reports="${results%__ICC2_results}__ICC2_reports"
+          if [[ "${{ inputs.stage }}" == place ]]; then
+              expected=("$reports/$DESIGN_NAME.congestion.rpt" "$reports/$DESIGN_NAME.pg_connectivity.rpt")
+          else
+              expected=("$results/$DESIGN_NAME.pnr.gds")
           fi
-          echo "ICC2_REPORTS=$PROJECT_DIR/WORK/${results%__ICC2_results}__ICC2_reports" >> "$GITHUB_ENV"
+          for f in "${expected[@]}"; do
+              if [[ -z "$results" || ! "$f" -nt "$RUNNER_TEMP/ci_start" ]]; then
+                  echo "::error::IC Compiler II no generó ${f##*/} en esta corrida."
+                  exit 1
+              fi
+          done
+          echo "ICC2_REPORTS=$PROJECT_DIR/WORK/$reports" >> "$GITHUB_ENV"
 
           n=$(grep -c '^Error' icc2.log || true)
           [[ "$n" -eq 0 ]] || echo "::warning::icc2.log contiene líneas de error ($n)."

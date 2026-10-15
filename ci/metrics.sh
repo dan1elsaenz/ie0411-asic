@@ -85,6 +85,18 @@ power=$(awk -v d="$DESIGN" '
 drc=$(awk -F= '/Total number of DRCs/ { gsub(/ /, "", $2); n = $2 } END { print n }' \
     "${ICC2_DIR}/${DESIGN}.routes.rpt" 2>/dev/null)
 
+# Stage place: sin ruteo detallado; se reportan congestión global y celdas sin PG
+congestion="${ICC2_DIR}/${DESIGN}.congestion.rpt"
+place_stage=0
+[[ -f "$congestion" && ! -f "${ICC2_DIR}/${DESIGN}.routes.rpt" ]] && place_stage=1
+
+overflow=$(awk '/Both Dirs/ && /%/ { line = $0 } END {
+        if (match(line, /[0-9.]+%/)) print substr(line, RSTART, RLENGTH - 1) }' \
+    "$congestion" 2>/dev/null)
+
+floating=$(awk -F: '/Number of floating std cells/ { gsub(/ /, "", $2); n = n sep $2; sep = " / " } END { print n }' \
+    "${ICC2_DIR}/${DESIGN}.pg_connectivity.rpt" 2>/dev/null)
+
 printf '### Implementación física (ICC2)\n\n'
 {
     printf 'Especificación\tObtenido\tRequerimiento\tEstado\n'
@@ -95,7 +107,13 @@ printf '### Implementación física (ICC2)\n\n'
     printf 'Utilización (%%)\t%s\t> 40\t%s\n'                "$(value "$util")"   "$(check "$util" 40 gt)"
     printf 'Potencia total (mW)\t%s\t< 4\t%s\n'              "$(value "$power")"  "$(check "$power" 4 lt)"
     printf 'Período de reloj (ns)\t%s\t< 5\t%s\n'            "$(value "$period")" "$(check "$period" 5 lt)"
-    printf 'Violaciones de enrutamiento (DRC)\t%s\t< 80\t%s\n' "$(value "$drc")"  "$(check "$drc" 80 lt)"
+    if (( place_stage )); then
+        printf 'Violaciones de enrutamiento (DRC)\tNo aplica (sin ruteo)\t< 80\t-\n'
+        printf 'Congestión global (%% de GRCs)\t%s\t-\t-\n'  "$(value "$overflow")"
+        printf 'Celdas sin PG (VDD / VSS)\t%s\t0 / 0\t-\n'   "$(value "$floating")"
+    else
+        printf 'Violaciones de enrutamiento (DRC)\t%s\t< 80\t%s\n' "$(value "$drc")"  "$(check "$drc" 80 lt)"
+    fi
 } | "$TABLE"
 
 cat <<EOF
