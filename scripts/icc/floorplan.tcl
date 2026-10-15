@@ -625,6 +625,37 @@ create_keepout_margin \
 ##########################################################################################
 
 
+set SRAM_COLS_X_REL {5.040 54.960 104.880 154.800}
+
+# Fila Superior: Banco 0 (Orientación R0)
+set SRAM_B0_Y_REL 84.336
+foreach lane {0 1 2 3} x_rel $SRAM_COLS_X_REL {
+    set macro [get_cells u_data_sram/u_sram_b0_l${lane}]
+    set x_abs [expr {$CORE_OFFSET_X_UM + $x_rel}]
+    set y_abs [expr {$CORE_OFFSET_Y_UM + $SRAM_B0_Y_REL}]
+
+    set_cell_location \
+        -coordinates [list $x_abs $y_abs] \
+        -orientation R0 \
+        -fixed \
+        $macro
+}
+
+# Fila Inferior: Banco 1 (Orientación MX)
+set SRAM_B1_Y_REL 5.040
+foreach lane {0 1 2 3} x_rel $SRAM_COLS_X_REL {
+    set macro [get_cells u_data_sram/u_sram_b1_l${lane}]
+    set x_abs [expr {$CORE_OFFSET_X_UM + $x_rel}]
+    set y_abs [expr {$CORE_OFFSET_Y_UM + $SRAM_B1_Y_REL}]
+
+    set_cell_location \
+        -coordinates [list $x_abs $y_abs] \
+        -orientation MX \
+        -fixed \
+        $macro
+}
+
+
 ##########################################################################################
 # INITIAL FLOORPLAN PLACEMENT
 #
