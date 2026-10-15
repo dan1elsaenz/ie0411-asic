@@ -110,7 +110,7 @@ set_app_options \
 initialize_floorplan \
     -boundary [list \
         [list 0 0] \
-        [list $DIE_WIDTH_UM $DIE_HEIGHT_UM] \
+        [list $CORE_WIDTH_UM $CORE_HEIGHT_UM] \
     ] \
     -core_offset [list \
         $CORE_OFFSET_X_UM \
@@ -623,6 +623,48 @@ create_keepout_margin \
 #   - Leave adequate room for routing and PG structures.
 #
 ##########################################################################################
+
+# Dos filas de 4 macros con una columna de lógica al centro. Entradas a la
+# izquierda en R0 y a la derecha en MY.
+#
+#   | MY |c| MY | lógica | R0 |c| R0 |
+#
+# Los canales (c), los bordes y las franjas superior e inferior no tienen
+# tiras ME1 (halo de 5 um), así que se bloquean para que no queden celdas
+# sin PG. La lógica queda en la columna central y en la franja entre filas.
+
+set SRAM_X_UM   {2.016 46.200 107.496 151.680}
+set SRAM_Y_UM   {2.520 79.296}
+set SRAM_ORIENT {MY MY R0 R0}
+
+set FP_BLOCKAGES [list \
+    {{0 0.168} {193.872 1.680}} \
+    {{0 151.872} {193.872 153.384}} \
+]
+
+foreach {ylo yhi} {1.680 75.096 78.456 151.872} {
+    foreach {xlo xhi} {0 1.536 42.672 45.720 148.152 151.200 192.336 193.872} {
+        lappend FP_BLOCKAGES [list [list $xlo $ylo] [list $xhi $yhi]]
+    }
+}
+
+set i 0
+foreach box $FP_BLOCKAGES {
+    create_placement_blockage \
+        -name FP_BLOCKAGE_[incr i] \
+        -type hard \
+        -boundary $box
+}
+
+foreach bank {0 1} y $SRAM_Y_UM {
+    foreach lane {0 1 2 3} x $SRAM_X_UM orient $SRAM_ORIENT {
+        set_cell_location \
+            -coordinates [list $x $y] \
+            -orientation $orient \
+            -fixed \
+            [get_cells u_data_sram/u_sram_b${bank}_l${lane}]
+    }
+}
 
 
 ##########################################################################################
