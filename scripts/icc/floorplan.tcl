@@ -625,7 +625,7 @@ create_keepout_margin \
 ##########################################################################################
 
 
-set SRAM_COLS_X_REL {5.040 54.960 104.880 154.800}
+set SRAM_COLS_X_REL {5.040 49.968 94.896 139.824}
 
 # Fila Superior: Banco 0 (Orientación R0)
 set SRAM_B0_Y_REL 84.336
