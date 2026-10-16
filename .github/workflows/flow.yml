@@ -26,6 +26,7 @@ concurrency:
 env:
   SYNOPSYS_SETUP: /share/synopsys/source_config.sh
   DESIGN_NAME: cmsdk_mcu_system_sram_top
+  CI_PROGRESS: "^ [A-Z][A-Z0-9 /().:_-]{3,}$|Information: (Starting|Ending) +'|^  Beginning |^Error|^CI_ERROR:"
 
 jobs:
   flow:
@@ -83,6 +84,9 @@ jobs:
           cd "$PROJECT_DIR/WORK"
           echo "DC_LOG=$PWD/dc.log" >> "$GITHUB_ENV"
 
+          : > dc.log
+          tail -n +1 -F --pid=$$ dc.log 2>/dev/null | grep --line-buffered -E "$CI_PROGRESS" &
+
           if ! CI_FLOW_SCRIPT=scripts/dc/dc.tcl \
                dc_shell -f "$PROJECT_DIR/ci/run.tcl" < /dev/null > dc.log 2>&1; then
               tail -n 30 dc.log
@@ -107,6 +111,9 @@ jobs:
           source "$SYNOPSYS_SETUP"
           cd "$PROJECT_DIR/WORK"
           echo "ICC2_LOG=$PWD/icc2.log" >> "$GITHUB_ENV"
+
+          : > icc2.log
+          tail -n +1 -F --pid=$$ icc2.log 2>/dev/null | grep --line-buffered -E "$CI_PROGRESS" &
 
           flow_script=../ci/full.tcl
           [[ "${{ inputs.stage }}" == place ]] && flow_script=../ci/place.tcl
