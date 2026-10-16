@@ -85,6 +85,25 @@ power=$(awk -v d="$DESIGN" '
 drc=$(awk -F= '/Total number of DRCs/ { gsub(/ /, "", $2); n = $2 } END { print n }' \
     "${ICC2_DIR}/${DESIGN}.routes.rpt" 2>/dev/null)
 
+# IR drop máximo por red y presupuesto de potencia usado (ci/full.tcl)
+ir_rpt="${ICC2_DIR}/${DESIGN}.ir_drop.rpt"
+ir_drop() {
+    awk -v n="$1:" '$1 == "Maximum" && $2 == "IR" && $6 == n { print $7 }' "$ir_rpt" 2>/dev/null
+}
+ir_vdd=$(ir_drop VDD)
+ir_vss=$(ir_drop VSS)
+ir_budget=$(awk '/Power budget/ { print $(NF-1) }' "$ir_rpt" 2>/dev/null)
+ir_pad_zero=$(awk '/^Pad .* Supplies/ && $(NF-2) + 0 == 0 { z = 1 } END { print z + 0 }' "$ir_rpt" 2>/dev/null)
+
+if [[ -n "$ir_vdd" && -n "$ir_vss" ]]; then
+    ir_value="${ir_vdd} / ${ir_vss}"
+    ir_state=$(awk -v a="$ir_vdd" -v b="$ir_vss" 'BEGIN { print (a < 20 && b < 20) ? "Cumple" : "No cumple" }')
+    [[ "$ir_pad_zero" == 1 ]] && ir_state="No válido"
+else
+    ir_value="n/d"
+    ir_state="Sin datos"
+fi
+
 # Stage place: sin ruteo detallado; se reportan congestión global y celdas sin PG
 congestion="${ICC2_DIR}/${DESIGN}.congestion.rpt"
 place_stage=0
@@ -103,7 +122,7 @@ printf '### Implementación física (ICC2)\n\n'
     printf 'Violaciones de hold\t%s\t0\t%s\n'                "$(value "$hold")"   "$(check "$hold" 0 eq)"
     printf 'Violaciones de setup\t%s\t0\t%s\n'               "$(value "$setup")"  "$(check "$setup" 0 eq)"
     printf 'SRAM macros\t%s\t8\t%s\n'                        "$(value "$sram")"   "$(check "$sram" 8 eq)"
-    printf "IR drop VDD / VSS\tVer \`ir_drop.tcl\`\t< 20 mV\tManual\n"
+    printf 'IR drop VDD / VSS (mV)\t%s\t< 20\t%s\n'          "$ir_value"          "$ir_state"
     printf 'Utilización (%%)\t%s\t> 40\t%s\n'                "$(value "$util")"   "$(check "$util" 40 gt)"
     printf 'Potencia total (mW)\t%s\t< 4\t%s\n'              "$(value "$power")"  "$(check "$power" 4 lt)"
     printf 'Período de reloj (ns)\t%s\t< 5\t%s\n'            "$(value "$period")" "$(check "$period" 5 lt)"
@@ -120,3 +139,10 @@ cat <<EOF
 
 Peor slack de setup: $(value "$wns") ns.
 EOF
+
+if [[ -f "$ir_rpt" ]]; then
+    printf '\nIR drop calculado con un presupuesto de %s mW.\n' "$(value "$ir_budget")"
+    if [[ "$ir_pad_zero" == 1 ]]; then
+        printf '\n> [!WARNING]\n> Un pad virtual entrega 0 mA: el análisis no conectó la corriente a la red y el IR drop no es válido.\n'
+    fi
+fi

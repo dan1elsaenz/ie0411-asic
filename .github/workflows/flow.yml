@@ -108,7 +108,7 @@ jobs:
           cd "$PROJECT_DIR/WORK"
           echo "ICC2_LOG=$PWD/icc2.log" >> "$GITHUB_ENV"
 
-          flow_script=scripts/icc/icc.tcl
+          flow_script=../ci/full.tcl
           [[ "${{ inputs.stage }}" == place ]] && flow_script=../ci/place.tcl
 
           if ! CI_FLOW_SCRIPT=$flow_script \
@@ -135,6 +135,7 @@ jobs:
 
           n=$(grep -c '^Error' icc2.log || true)
           [[ "$n" -eq 0 ]] || echo "::warning::icc2.log contiene líneas de error ($n)."
+          grep '^CI_WARNING:' icc2.log | sed 's/^CI_WARNING: */::warning::/' || true
 
       - name: Resumen y reportes
         if: always() && inputs.stage != 'check' && env.PROJECT_DIR != ''
