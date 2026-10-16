@@ -627,37 +627,23 @@ create_keepout_margin \
 
 
 # ============================================================
-# SRAM COMPACT PLACEMENT - ITERACION 2
-# 2 bancos x 4 SRAM
-# CORE: 166.560 x 158.760 um
+# SRAM 2x2 PLACEMENT (BANCO 0 IZQ, BANCO 1 DER, CENTRO LÓGICA)
+# Core: 196.992 x 148.008 um
+# Espaciado entre SRAMs: X = 2.016 um, Y = 2.520 um
+# Salidas hacia los extremos del chip, entradas hacia el interior
 # ============================================================
 
+# Banco 0 (Lado Izquierdo) - Orientación MY
+set_cell_location -coordinates [list [expr {$CORE_OFFSET_X_UM + 1.200}]  [expr {$CORE_OFFSET_Y_UM + 1.008}]]  -orientation MY -fixed [get_cells u_data_sram/u_sram_b0_l0]
+set_cell_location -coordinates [list [expr {$CORE_OFFSET_X_UM + 43.392}] [expr {$CORE_OFFSET_Y_UM + 1.008}]]  -orientation MY -fixed [get_cells u_data_sram/u_sram_b0_l1]
+set_cell_location -coordinates [list [expr {$CORE_OFFSET_X_UM + 1.200}]  [expr {$CORE_OFFSET_Y_UM + 75.264}]] -orientation MY -fixed [get_cells u_data_sram/u_sram_b0_l2]
+set_cell_location -coordinates [list [expr {$CORE_OFFSET_X_UM + 43.392}] [expr {$CORE_OFFSET_Y_UM + 75.264}]] -orientation MY -fixed [get_cells u_data_sram/u_sram_b0_l3]
 
-set SRAM_X_UM {1.200 43.392 85.584 127.776}
-set SRAM_Y_UM {1.008 85.848}
-set SRAM_ORIENT {MY R0 MY R0}
-
-
-foreach bank {0 1} y $SRAM_Y_UM {
-
-    foreach lane {0 1 2 3} \
-        x $SRAM_X_UM \
-        orient $SRAM_ORIENT {
-
-        set macro [get_cells \
-            u_data_sram/u_sram_b${bank}_l${lane}]
-
-        set x_abs [expr {$CORE_OFFSET_X_UM + $x}]
-        set y_abs [expr {$CORE_OFFSET_Y_UM + $y}]
-
-        set_cell_location \
-            -coordinates [list $x_abs $y_abs] \
-            -orientation $orient \
-            -fixed \
-            $macro
-
-    }
-}
+# Banco 1 (Lado Derecho) - Orientación R0
+set_cell_location -coordinates [list [expr {$CORE_OFFSET_X_UM + 113.424}] [expr {$CORE_OFFSET_Y_UM + 1.008}]]  -orientation R0 -fixed [get_cells u_data_sram/u_sram_b1_l0]
+set_cell_location -coordinates [list [expr {$CORE_OFFSET_X_UM + 155.616}] [expr {$CORE_OFFSET_Y_UM + 1.008}]]  -orientation R0 -fixed [get_cells u_data_sram/u_sram_b1_l1]
+set_cell_location -coordinates [list [expr {$CORE_OFFSET_X_UM + 113.424}] [expr {$CORE_OFFSET_Y_UM + 75.264}]] -orientation R0 -fixed [get_cells u_data_sram/u_sram_b1_l2]
+set_cell_location -coordinates [list [expr {$CORE_OFFSET_X_UM + 155.616}] [expr {$CORE_OFFSET_Y_UM + 75.264}]] -orientation R0 -fixed [get_cells u_data_sram/u_sram_b1_l3]
 
 
 
