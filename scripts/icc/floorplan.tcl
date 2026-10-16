@@ -624,35 +624,126 @@ create_keepout_margin \
 #
 ##########################################################################################
 
+# 1. Obtener dimensiones reales de la macro
+set sample_sram [lindex [get_object_name [get_cells -hierarchical -filter "ref_name == $SRAM_MACRO_REF"]] 0]
+set sram_w [get_attribute [get_cells $sample_sram] width]
+set sram_h [get_attribute [get_cells $sample_sram] height]
 
-set SRAM_COLS_X_REL {5.040 49.968 94.896 139.824}
+# 2. Parámetros de alineamiento y márgenes (múltiplos exactos de grid: 0.024 um en X, 0.168 um en Y)
+set MARGIN_X 5.040
+set MARGIN_Y 5.040
+set SPACING_MACRO_X 3.000
 
-# Fila Superior: Banco 0 (Orientación R0)
-set SRAM_B0_Y_REL 84.336
-foreach lane {0 1 2 3} x_rel $SRAM_COLS_X_REL {
-    set macro [get_cells u_data_sram/u_sram_b0_l${lane}]
-    set x_abs [expr {$CORE_OFFSET_X_UM + $x_rel}]
-    set y_abs [expr {$CORE_OFFSET_Y_UM + $SRAM_B0_Y_REL}]
+# 3. Coordenadas relativas al Core (185.040 x 161.112 um)
+set SRAM_X_LEFT_OUT_REL  $MARGIN_X
+set SRAM_X_LEFT_IN_REL   [expr {$SRAM_X_LEFT_OUT_REL + $sram_w + $SPACING_MACRO_X}]
 
-    set_cell_location \
-        -coordinates [list $x_abs $y_abs] \
-        -orientation R0 \
-        -fixed \
-        $macro
-}
+set SRAM_X_RIGHT_OUT_REL [expr {$CORE_WIDTH_UM - $MARGIN_X - $sram_w}]
+set SRAM_X_RIGHT_IN_REL  [expr {$SRAM_X_RIGHT_OUT_REL - $sram_w - $SPACING_MACRO_X}]
 
-# Fila Inferior: Banco 1 (Orientación MX)
-set SRAM_B1_Y_REL 5.040
-foreach lane {0 1 2 3} x_rel $SRAM_COLS_X_REL {
-    set macro [get_cells u_data_sram/u_sram_b1_l${lane}]
-    set x_abs [expr {$CORE_OFFSET_X_UM + $x_rel}]
-    set y_abs [expr {$CORE_OFFSET_Y_UM + $SRAM_B1_Y_REL}]
+set SRAM_Y_BOT_REL       $MARGIN_Y
+set SRAM_Y_TOP_REL       [expr {$CORE_HEIGHT_UM - $MARGIN_Y - $sram_h}]
 
-    set_cell_location \
-        -coordinates [list $x_abs $y_abs] \
-        -orientation MX \
-        -fixed \
-        $macro
+# 4. Coordenadas absolutas respecto al Die (Offsets: 15.000 um en X, 15.120 um en Y)
+set X_LEFT_OUT_ABS  [expr {$CORE_OFFSET_X_UM + $SRAM_X_LEFT_OUT_REL}]
+set X_LEFT_IN_ABS   [expr {$CORE_OFFSET_X_UM + $SRAM_X_LEFT_IN_REL}]
+set X_RIGHT_IN_ABS  [expr {$CORE_OFFSET_X_UM + $SRAM_X_RIGHT_IN_REL}]
+set X_RIGHT_OUT_ABS [expr {$CORE_OFFSET_X_UM + $SRAM_X_RIGHT_OUT_REL}]
+
+set Y_BOT_ABS       [expr {$CORE_OFFSET_Y_UM + $SRAM_Y_BOT_REL}]
+set Y_TOP_ABS       [expr {$CORE_OFFSET_Y_UM + $SRAM_Y_TOP_REL}]
+
+# -----------------------------------------------------------------------------
+# COLOCACIÓN DE LAS 8 INSTANCIAS
+# -----------------------------------------------------------------------------
+
+# 1. Esquina Inferior-Izquierda: Banco 0, lanes 0 y 1 (MY: pines hacia la derecha/centro)
+set_cell_location \
+    -coordinates [list $X_LEFT_OUT_ABS $Y_BOT_ABS] \
+    -orientation MY \
+    -fixed \
+    [get_cells u_data_sram/u_sram_b0_l0]
+
+set_cell_location \
+    -coordinates [list $X_LEFT_IN_ABS $Y_BOT_ABS] \
+    -orientation MY \
+    -fixed \
+    [get_cells u_data_sram/u_sram_b0_l1]
+
+# 2. Esquina Superior-Izquierda: Banco 0, lanes 2 y 3 (MY: pines hacia la derecha/centro)
+set_cell_location \
+    -coordinates [list $X_LEFT_OUT_ABS $Y_TOP_ABS] \
+    -orientation MY \
+    -fixed \
+    [get_cells u_data_sram/u_sram_b0_l2]
+
+set_cell_location \
+    -coordinates [list $X_LEFT_IN_ABS $Y_TOP_ABS] \
+    -orientation MY \
+    -fixed \
+    [get_cells u_data_sram/u_sram_b0_l3]
+
+# 3. Esquina Inferior-Derecha: Banco 1, lanes 0 y 1 (R0: pines hacia la izquierda/centro)
+set_cell_location \
+    -coordinates [list $X_RIGHT_IN_ABS $Y_BOT_ABS] \
+    -orientation R0 \
+    -fixed \
+    [get_cells u_data_sram/u_sram_b1_l0]
+
+set_cell_location \
+    -coordinates [list $X_RIGHT_OUT_ABS $Y_BOT_ABS] \
+    -orientation R0 \
+    -fixed \
+    [get_cells u_data_sram/u_sram_b1_l1]
+
+# 4. Esquina Superior-Derecha: Banco 1, lanes 2 y 3 (R0: pines hacia la izquierda/centro)
+set_cell_location \
+    -coordinates [list $X_RIGHT_IN_ABS $Y_TOP_ABS] \
+    -orientation R0 \
+    -fixed \
+    [get_cells u_data_sram/u_sram_b1_l2]
+
+set_cell_location \
+    -coordinates [list $X_RIGHT_OUT_ABS $Y_TOP_ABS] \
+    -orientation R0 \
+    -fixed \
+    [get_cells u_data_sram/u_sram_b1_l3]
+
+# -----------------------------------------------------------------------------
+# PLACEMENT BLOCKAGES PARA CANALES Y BORDES SIN PG
+# -----------------------------------------------------------------------------
+# Bloquea los canales estrechos entre pares de macros para que el legalizador
+# no coloque celdas estándar en áreas sin tiras ME1 de potencia.
+set FP_BLOCKAGES [list]
+
+# Canal esquina izquierda (entre L0 y L1 / L2 y L3)
+set blk_l_xlo [expr {$X_LEFT_OUT_ABS + $sram_w}]
+set blk_l_xhi $X_LEFT_IN_ABS
+
+# Canal esquina derecha (entre L0 y L1 / L2 y L3)
+set blk_r_xlo [expr {$X_RIGHT_IN_ABS + $sram_w}]
+set blk_r_xhi $X_RIGHT_OUT_ABS
+
+# Alturas de fila inferior y superior
+set blk_bot_ylo $Y_BOT_ABS
+set blk_bot_yhi [expr {$blk_bot_ylo + $sram_h}]
+
+set blk_top_ylo $Y_TOP_ABS
+set blk_top_yhi [expr {$blk_top_ylo + $sram_h}]
+
+# Registrar bloqueos de los 4 canales entre macros
+lappend FP_BLOCKAGES [list [list $blk_l_xlo $blk_bot_ylo] [list $blk_l_xhi $blk_bot_yhi]]
+lappend FP_BLOCKAGES [list [list $blk_l_xlo $blk_top_ylo] [list $blk_l_xhi $blk_top_yhi]]
+lappend FP_BLOCKAGES [list [list $blk_r_xlo $blk_bot_ylo] [list $blk_r_xhi $blk_bot_yhi]]
+lappend FP_BLOCKAGES [list [list $blk_r_xlo $blk_top_ylo] [list $blk_r_xhi $blk_top_yhi]]
+
+# Crear los blockages en ICC2
+set i 0
+foreach box $FP_BLOCKAGES {
+    create_placement_blockage \
+        -name FP_BLOCKAGE_CORNER_[incr i] \
+        -type hard \
+        -boundary $box
 }
 
 
