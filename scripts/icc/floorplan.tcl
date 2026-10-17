@@ -625,30 +625,62 @@ create_keepout_margin \
 ##########################################################################################
 
 
-
 # ============================================================
-# SRAM 2x2 PLACEMENT (BANCO 0 IZQ, BANCO 1 DER, CENTRO LÓGICA)
-# Core: 196.992 x 148.008 um
-# Espaciado entre SRAMs: X = 2.016 um, Y = 2.520 um
-# Salidas hacia los extremos del chip, entradas hacia el interior
+# COLOCACION MANUAL DE LAS 8 SRAM
+# Distribucion: 4 SRAM izquierda + 4 SRAM derecha
+# Organizacion: 2 columnas x 2 filas por lado
+#
+# CORE: 193.872 x 153.552 um
+#
+# Dimensiones de cada SRAM:
+#   Ancho: 40.176 um
+#   Alto:  71.736 um
+#
+# Keepout tecnologico:
+#   Horizontal: 0.480 um
+#   Vertical:   0.840 um
 # ============================================================
 
-# Banco 0 (Lado Izquierdo) - Orientación MY
-set_cell_location -coordinates [list [expr {$CORE_OFFSET_X_UM + 1.200}]  [expr {$CORE_OFFSET_Y_UM + 1.008}]]  -orientation MY -fixed [get_cells u_data_sram/u_sram_b0_l0]
-set_cell_location -coordinates [list [expr {$CORE_OFFSET_X_UM + 43.392}] [expr {$CORE_OFFSET_Y_UM + 1.008}]]  -orientation MY -fixed [get_cells u_data_sram/u_sram_b0_l1]
-set_cell_location -coordinates [list [expr {$CORE_OFFSET_X_UM + 1.200}]  [expr {$CORE_OFFSET_Y_UM + 75.264}]] -orientation MY -fixed [get_cells u_data_sram/u_sram_b0_l2]
-set_cell_location -coordinates [list [expr {$CORE_OFFSET_X_UM + 43.392}] [expr {$CORE_OFFSET_Y_UM + 75.264}]] -orientation MY -fixed [get_cells u_data_sram/u_sram_b0_l3]
+# Posiciones horizontales de las cuatro SRAM de cada banco.
+# Las dos primeras quedan a la izquierda.
+# Las dos ultimas quedan a la derecha.
+# El espacio central se reserva para la logica.
+set SRAM_X_UM {1.008 42.336 110.352 151.680}
 
-# Banco 1 (Lado Derecho) - Orientación R0
-set_cell_location -coordinates [list [expr {$CORE_OFFSET_X_UM + 113.424}] [expr {$CORE_OFFSET_Y_UM + 1.008}]]  -orientation R0 -fixed [get_cells u_data_sram/u_sram_b1_l0]
-set_cell_location -coordinates [list [expr {$CORE_OFFSET_X_UM + 155.616}] [expr {$CORE_OFFSET_Y_UM + 1.008}]]  -orientation R0 -fixed [get_cells u_data_sram/u_sram_b1_l1]
-set_cell_location -coordinates [list [expr {$CORE_OFFSET_X_UM + 113.424}] [expr {$CORE_OFFSET_Y_UM + 75.264}]] -orientation R0 -fixed [get_cells u_data_sram/u_sram_b1_l2]
-set_cell_location -coordinates [list [expr {$CORE_OFFSET_X_UM + 155.616}] [expr {$CORE_OFFSET_Y_UM + 75.264}]] -orientation R0 -fixed [get_cells u_data_sram/u_sram_b1_l3]
+# Posiciones verticales:
+# Banco 0: fila inferior
+# Banco 1: fila superior
+set SRAM_Y_UM {1.680 80.136}
 
+# Orientaciones de las SRAM.
+# MY: reflejada horizontalmente.
+# R0: orientacion original.
+set SRAM_ORIENT {MY R0 MY R0}
 
+# Recorrer los dos bancos de SRAM.
+foreach bank {0 1} y $SRAM_Y_UM {
 
+    # Recorrer las cuatro memorias de cada banco.
+    foreach lane {0 1 2 3} \
+        x $SRAM_X_UM \
+        orient $SRAM_ORIENT {
 
+        # Obtener la instancia correspondiente.
+        set macro [get_cells \
+            u_data_sram/u_sram_b${bank}_l${lane}]
 
+        # Calcular coordenadas absolutas en el DIE.
+        set x_abs [expr {$CORE_OFFSET_X_UM + $x}]
+        set y_abs [expr {$CORE_OFFSET_Y_UM + $y}]
+
+        # Colocar, orientar y fijar la SRAM.
+        set_cell_location \
+            -coordinates [list $x_abs $y_abs] \
+            -orientation $orient \
+            -fixed \
+            $macro
+    }
+}
 
 
 ##########################################################################################
