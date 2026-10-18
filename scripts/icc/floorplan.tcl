@@ -625,55 +625,42 @@ create_keepout_margin \
 ##########################################################################################
 
 
+
+
 # ============================================================
-# COLOCACION MANUAL DE LAS 8 SRAM
-# Distribucion: 4 SRAM izquierda + 4 SRAM derecha
-# Organizacion: 2 columnas x 2 filas por lado
+# SRAM PLACEMENT - OPTIMIZACION DE CANALES
 #
+# 4 SRAM a la izquierda y 4 a la derecha.
+# Logica en la columna central.
 # CORE: 193.872 x 153.552 um
-#
-# Dimensiones de cada SRAM:
-#   Ancho: 40.176 um
-#   Alto:  71.736 um
-#
-# Keepout tecnologico:
-#   Horizontal: 0.480 um
-#   Vertical:   0.840 um
 # ============================================================
 
-# Posiciones horizontales de las cuatro SRAM de cada banco.
-# Las dos primeras quedan a la izquierda.
-# Las dos ultimas quedan a la derecha.
-# El espacio central se reserva para la logica.
-set SRAM_X_UM {1.008 42.336 110.352 151.680}
+# Coordenadas X relativas al core.
+# Se aumenta la separacion entre SRAM de cada pareja.
+set SRAM_X_UM {2.016 44.352 108.192 150.528}
 
-# Posiciones verticales:
-# Banco 0: fila inferior
-# Banco 1: fila superior
+# Dos filas de SRAM: banco 0 abajo, banco 1 arriba.
 set SRAM_Y_UM {1.680 80.136}
 
-# Orientaciones de las SRAM.
-# MY: reflejada horizontalmente.
-# R0: orientacion original.
+# Orientaciones actuales.
 set SRAM_ORIENT {MY R0 MY R0}
 
-# Recorrer los dos bancos de SRAM.
+# Colocacion de las ocho memorias.
 foreach bank {0 1} y $SRAM_Y_UM {
 
-    # Recorrer las cuatro memorias de cada banco.
     foreach lane {0 1 2 3} \
         x $SRAM_X_UM \
         orient $SRAM_ORIENT {
 
-        # Obtener la instancia correspondiente.
+        # Obtener la SRAM correspondiente.
         set macro [get_cells \
             u_data_sram/u_sram_b${bank}_l${lane}]
 
-        # Calcular coordenadas absolutas en el DIE.
+        # Convertir a coordenadas absolutas del die.
         set x_abs [expr {$CORE_OFFSET_X_UM + $x}]
         set y_abs [expr {$CORE_OFFSET_Y_UM + $y}]
 
-        # Colocar, orientar y fijar la SRAM.
+        # Colocar, orientar y fijar.
         set_cell_location \
             -coordinates [list $x_abs $y_abs] \
             -orientation $orient \
@@ -681,6 +668,8 @@ foreach bank {0 1} y $SRAM_Y_UM {
             $macro
     }
 }
+
+
 
 
 ##########################################################################################
