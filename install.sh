@@ -62,7 +62,27 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 4. Verificaciones del ambiente
+# 4. Xvfb (capturas del layout)
+# ---------------------------------------------------------------------------
+
+XVFB_DIR="${HOME}/xvfb"
+
+if [[ -x "${XVFB_DIR}/usr/bin/Xvfb" ]] || command -v Xvfb >/dev/null 2>&1; then
+    info "Xvfb disponible"
+else
+    info "Instalando Xvfb en ${XVFB_DIR}"
+    if mkdir -p "${XVFB_DIR}" \
+       && dnf download --quiet --destdir "${XVFB_DIR}" xorg-x11-server-Xvfb \
+       && (cd "${XVFB_DIR}" && rpm2cpio xorg-x11-server-Xvfb-*.rpm | cpio -idm --quiet) \
+       && [[ -x "${XVFB_DIR}/usr/bin/Xvfb" ]]; then
+        info "Xvfb instalado"
+    else
+        warn "No se pudo instalar Xvfb; la etapa images no funcionará"
+    fi
+fi
+
+# ---------------------------------------------------------------------------
+# 5. Verificaciones del ambiente
 # ---------------------------------------------------------------------------
 
 [[ -d "${SHARE_DIR}/rtl" ]] || warn "No existe el RTL del curso: ${SHARE_DIR}/rtl"
@@ -73,7 +93,7 @@ for tool in dc_shell icc2_shell; do
 done
 
 # ---------------------------------------------------------------------------
-# 5. Cómo correr el flujo
+# 6. Cómo correr el flujo
 # ---------------------------------------------------------------------------
 
 cat <<EOF
