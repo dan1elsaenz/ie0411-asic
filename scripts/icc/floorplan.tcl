@@ -626,39 +626,40 @@ create_keepout_margin \
 
 
 
-
 # ============================================================
 # PLACEMENT BLOCKAGES - SRAM
 # Concentrar la logica en el canal central
 # ============================================================
 
-# Limites relativos al core
+# Limites del core
 set CORE_X0 $CORE_OFFSET_X_UM
 set CORE_Y0 $CORE_OFFSET_Y_UM
 
 set CORE_X1 [expr {$CORE_X0 + $CORE_WIDTH_UM}]
 set CORE_Y1 [expr {$CORE_Y0 + $CORE_HEIGHT_UM}]
 
-# Dimensiones nominales de las SRAM
+# Geometria de las SRAM
 set SRAM_W_UM 40.176
 
-# Limite derecho del grupo izquierdo
-set LEFT_EDGE [expr {
-    $CORE_X0 + [lindex $SRAM_X_UM 1] + $SRAM_W_UM
-}]
+# Coordenadas de las columnas internas de SRAM
+set SRAM_LEFT_INNER_X 44.352
+set SRAM_RIGHT_INNER_X 108.192
 
-# Limite izquierdo del grupo derecho
-set RIGHT_EDGE [expr {
-    $CORE_X0 + [lindex $SRAM_X_UM 2]
-}]
-
-# Margen adicional alrededor de las SRAM
+# Margen adicional
 set PB_MARGIN_UM 2.0
 
-set PB_LEFT_X1 [expr {$LEFT_EDGE + $PB_MARGIN_UM}]
-set PB_RIGHT_X0 [expr {$RIGHT_EDGE - $PB_MARGIN_UM}]
+# Limites de la region central
+set PB_LEFT_X1 [expr {
+    $CORE_X0 + $SRAM_LEFT_INNER_X +
+    $SRAM_W_UM + $PB_MARGIN_UM
+}]
 
-# Bloqueo lateral izquierdo
+set PB_RIGHT_X0 [expr {
+    $CORE_X0 + $SRAM_RIGHT_INNER_X -
+    $PB_MARGIN_UM
+}]
+
+# Bloqueo izquierdo
 create_placement_blockage \
     -name PB_SRAM_LEFT \
     -type hard \
@@ -666,13 +667,19 @@ create_placement_blockage \
         [list $CORE_X0 $CORE_Y0] \
         [list $PB_LEFT_X1 $CORE_Y1]]
 
-# Bloqueo lateral derecho
+# Bloqueo derecho
 create_placement_blockage \
     -name PB_SRAM_RIGHT \
     -type hard \
     -boundary [list \
         [list $PB_RIGHT_X0 $CORE_Y0] \
         [list $CORE_X1 $CORE_Y1]]
+
+
+
+
+
+
 
 
 
