@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "check | dc | place | full"
+        description: "check | dc | place | full | images"
         type: choice
-        options: [check, dc, place, full]
+        options: [check, dc, place, full, images]
         default: check
       descripcion:
         description: "Descripción de la corrida"
@@ -78,7 +78,7 @@ jobs:
           echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
 
       - name: Design Compiler
-        if: inputs.stage != 'check'
+        if: inputs.stage != 'check' && inputs.stage != 'images'
         run: |
           source "$SYNOPSYS_SETUP"
           cd "$PROJECT_DIR/WORK"
@@ -144,8 +144,70 @@ jobs:
           [[ "$n" -eq 0 ]] || echo "::warning::icc2.log contiene líneas de error ($n)."
           grep '^CI_WARNING:' icc2.log | sed 's/^CI_WARNING: */::warning::/' || true
 
+      - name: Capturas del layout
+        if: inputs.stage == 'images'
+        run: |
+          source "$SYNOPSYS_SETUP"
+          cd "$PROJECT_DIR/WORK"
+
+          IMAGES_DIR="$PROJECT_DIR/images/${SHORT_SHA}-${{ github.run_number }}"
+          mkdir -p "$IMAGES_DIR"
+          echo "IMAGES_DIR=$IMAGES_DIR" >> "$GITHUB_ENV"
+          export IMAGES_DIR
+
+          # Los bloques son los del último place/full corrido en este servidor
+          tail -n 1 runs.tsv > "$IMAGES_DIR/origen.tsv" 2>/dev/null || true
+
+          # Servidor X virtual, ya que el servidor no tiene pantalla
+          XVFB="$HOME/xvfb/usr/bin/Xvfb"
+          [[ -x "$XVFB" ]] || XVFB=$(command -v Xvfb || true)
+          if [[ -z "$XVFB" ]]; then
+              echo "::error::No se encontró Xvfb (esperado en ~/xvfb/usr/bin/Xvfb)."
+              exit 1
+          fi
+
+          display_file="$RUNNER_TEMP/xvfb_display"
+          : > "$display_file"
+          "$XVFB" -displayfd 3 -nolisten tcp -screen 0 1920x1080x24 \
+              3> "$display_file" 2> "$RUNNER_TEMP/xvfb.log" &
+          xvfb_pid=$!
+          echo "XVFB_PID=$xvfb_pid" >> "$GITHUB_ENV"
+
+          # Cierra la GUI (todo su grupo de procesos) y Xvfb al salir o cancelar
+          gui_pid=
+          cleanup() {
+              [[ -n "$gui_pid" ]] && kill -TERM -- "-$gui_pid" 2>/dev/null || true
+              kill "$xvfb_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          trap 'exit 143' INT TERM
+
+          for _ in $(seq 20); do
+              [[ -s "$display_file" ]] && break
+              sleep 0.5
+          done
+          if [[ ! -s "$display_file" ]]; then
+              cat "$RUNNER_TEMP/xvfb.log"
+              echo "::error::Xvfb no arrancó."
+              exit 1
+          fi
+          export DISPLAY=":$(tr -d '[:space:]' < "$display_file")"
+
+          # Grupo de procesos propio y límite de tiempo, por si la GUI se cuelga
+          setsid timeout --kill-after=30 1200 \
+              icc2_shell -gui -f "$PROJECT_DIR/ci/gui.tcl" < /dev/null > "$IMAGES_DIR/gui.log" 2>&1 &
+          gui_pid=$!
+          wait "$gui_pid" || true
+          grep '^CI_WARNING:' "$IMAGES_DIR/gui.log" | sed 's/^CI_WARNING: */::warning::/' || true
+
+          if ! compgen -G "$IMAGES_DIR/*.png" > /dev/null; then
+              tail -n 20 "$IMAGES_DIR/gui.log"
+              echo "::error::No se generó ninguna captura; el log completo está en gui.log."
+              exit 1
+          fi
+
       - name: Resumen y reportes
-        if: always() && inputs.stage != 'check' && env.PROJECT_DIR != ''
+        if: always() && inputs.stage != 'check' && inputs.stage != 'images' && env.PROJECT_DIR != ''
         run: |
           out="$RUNNER_TEMP/artifact"
           mkdir -p "$out"
@@ -176,10 +238,27 @@ jobs:
               >> "$PROJECT_DIR/WORK/runs.tsv"
 
       - name: Subir reportes
-        if: always() && inputs.stage != 'check' && env.PROJECT_DIR != ''
+        if: always() && inputs.stage != 'check' && inputs.stage != 'images' && env.PROJECT_DIR != ''
         uses: actions/upload-artifact@v4
         with:
           name: reportes-${{ github.actor }}-${{ inputs.stage }}-${{ env.SHORT_SHA }}-${{ github.run_number }}
           path: ${{ runner.temp }}/artifact
           retention-days: 14
           if-no-files-found: warn
+
+      - name: Subir capturas
+        if: always() && inputs.stage == 'images' && env.IMAGES_DIR != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: imagenes-${{ github.actor }}-${{ inputs.stage }}-${{ env.SHORT_SHA }}-${{ github.run_number }}
+          path: ${{ env.IMAGES_DIR }}
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Borrar capturas
+        if: always() && inputs.stage == 'images' && env.IMAGES_DIR != ''
+        run: |
+          # Respaldo por si algo sobrevivió al cierre del paso anterior
+          [[ -n "${XVFB_PID:-}" ]] && kill "$XVFB_PID" 2>/dev/null || true
+          pkill -u "$USER" -f "$PROJECT_DIR/ci/gui.tcl" || true
+          rm -rf -- "$IMAGES_DIR"
