@@ -250,7 +250,7 @@ jobs:
         if: always() && inputs.stage == 'images' && env.IMAGES_DIR != ''
         uses: actions/upload-artifact@v4
         with:
-          name: imagenes-${{ github.actor }}-${{ inputs.stage }}-${{ env.SHORT_SHA }}-${{ github.run_number }}
+          name: images-${{ github.actor }}-${{ env.SHORT_SHA }}-${{ github.run_number }}
           path: ${{ env.IMAGES_DIR }}
           retention-days: 14
           if-no-files-found: warn
