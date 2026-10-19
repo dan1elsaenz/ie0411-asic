@@ -625,59 +625,37 @@ create_keepout_margin \
 ##########################################################################################
 
 
-
 # ============================================================
-# PLACEMENT BLOCKAGES - SRAM
-# Concentrar la logica en el canal central
+# OPTIONAL MANUAL SRAM PLACEMENT
+# 4 SRAM a la izquierda, 4 a la derecha
 # ============================================================
 
-# Limites del core
-set CORE_X0 $CORE_OFFSET_X_UM
-set CORE_Y0 $CORE_OFFSET_Y_UM
+# Coordenadas relativas al core
+set SRAM_X_UM {2.016 44.352 108.192 150.528}
+set SRAM_Y_UM {1.680 80.136}
 
-set CORE_X1 [expr {$CORE_X0 + $CORE_WIDTH_UM}]
-set CORE_Y1 [expr {$CORE_Y0 + $CORE_HEIGHT_UM}]
+# Orientaciones
+set SRAM_ORIENT {MY R0 MY R0}
 
-# Geometria de las SRAM
-set SRAM_W_UM 40.176
+# Colocar y fijar las ocho SRAM
+foreach bank {0 1} y $SRAM_Y_UM {
 
-# Coordenadas de las columnas internas de SRAM
-set SRAM_LEFT_INNER_X 44.352
-set SRAM_RIGHT_INNER_X 108.192
+    foreach lane {0 1 2 3} \
+        x $SRAM_X_UM \
+        orient $SRAM_ORIENT {
 
-# Margen adicional
-set PB_MARGIN_UM 2.0
+        set macro [get_cells \
+            u_data_sram/u_sram_b${bank}_l${lane}]
 
-# Limites de la region central
-set PB_LEFT_X1 [expr {
-    $CORE_X0 + $SRAM_LEFT_INNER_X +
-    $SRAM_W_UM + $PB_MARGIN_UM
-}]
+        set x_abs [expr {$CORE_OFFSET_X_UM + $x}]
+        set y_abs [expr {$CORE_OFFSET_Y_UM + $y}]
 
-set PB_RIGHT_X0 [expr {
-    $CORE_X0 + $SRAM_RIGHT_INNER_X -
-    $PB_MARGIN_UM
-}]
-
-# Bloqueo izquierdo
-create_placement_blockage \
-    -name PB_SRAM_LEFT \
-    -type hard \
-    -boundary [list \
-        [list $CORE_X0 $CORE_Y0] \
-        [list $PB_LEFT_X1 $CORE_Y1]]
-
-# Bloqueo derecho
-create_placement_blockage \
-    -name PB_SRAM_RIGHT \
-    -type hard \
-    -boundary [list \
-        [list $PB_RIGHT_X0 $CORE_Y0] \
-        [list $CORE_X1 $CORE_Y1]]
-
-
-
-
+        set_cell_location \
+            -coordinates [list $x_abs $y_abs] \
+            -orientation $orient \
+            -fixed $macro
+    }
+}
 
 
 
