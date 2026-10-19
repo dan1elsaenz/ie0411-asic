@@ -630,9 +630,9 @@ set sram_w [get_attribute [get_cells $sample_sram] width]
 set sram_h [get_attribute [get_cells $sample_sram] height]
 
 # 2. Parámetros de alineamiento y márgenes (múltiplos exactos de grid: 0.024 um en X, 0.168 um en Y)
-set MARGIN_X 5.040
-set MARGIN_Y 5.040
-set SPACING_MACRO_X 3.000
+set MARGIN_X 1.008
+set MARGIN_Y 1.008
+set SPACING_MACRO_X 2.668
 
 # 3. Coordenadas relativas al Core (185.040 x 161.112 um)
 set SRAM_X_LEFT_OUT_REL  $MARGIN_X
