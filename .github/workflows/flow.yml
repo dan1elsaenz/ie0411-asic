@@ -198,6 +198,7 @@ jobs:
               icc2_shell -gui -f "$PROJECT_DIR/ci/gui.tcl" < /dev/null > "$IMAGES_DIR/gui.log" 2>&1 &
           gui_pid=$!
           wait "$gui_pid" || true
+          rm -f "$IMAGES_DIR"/*.idf
           grep '^CI_WARNING:' "$IMAGES_DIR/gui.log" | sed 's/^CI_WARNING: */::warning::/' || true
 
           if ! compgen -G "$IMAGES_DIR/*.png" > /dev/null; then
