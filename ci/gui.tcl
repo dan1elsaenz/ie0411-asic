@@ -12,35 +12,38 @@ set out $::env(IMAGES_DIR)
 
 open_lib $lib
 
-set blocks {}
-foreach b [get_blocks] {
-    set name [lindex [split [get_object_name $b] :] end]
-    regsub {\.design$} $name {} name
-    if {[regexp "^$::env(DESIGN_NAME)_(\[0-9\])_(.+)\$" $name -> n step]} {
-        lappend blocks [list $n $step $name]
-    }
-}
-
-if {[llength $blocks] == 0} {
-    puts "CI_ERROR: no hay bloques guardados en $lib"
-    exit 1
+# Bloques guardados por icc.tcl (place termina en el 4, full en el 7)
+set steps {
+    1_imported 2_post_floorplan 3_post_powerplan 4_post_place
+    5_post_cts 6_post_route 7_post_eco
 }
 
 start_gui
 
-foreach entry [lsort -index 0 $blocks] {
-    lassign $entry n step name
+set count 0
+foreach step $steps {
+    set name $::env(DESIGN_NAME)_${step}
+
+    if {[catch {open_block ${lib}:${name}}]} {
+        puts "INFO: $name no existe en $lib; se omite"
+        continue
+    }
 
     if {[catch {
-        open_block ${lib}:${name}
         set win [gui_get_current_window -types Layout -mru]
         gui_zoom -window $win -fit
         gui_write_window_image -window $win -format png \
-            -file [file normalize ${out}/0${n}_${step}.png]
-        close_block
+            -file [file normalize ${out}/0${step}.png]
+        incr count
     } errorMsg]} {
         puts "CI_WARNING: no se pudo capturar $name: $errorMsg"
     }
+    close_block
+}
+
+if {$count == 0} {
+    puts "CI_ERROR: no se generó ninguna captura en $lib"
+    exit 1
 }
 
 exit 0
