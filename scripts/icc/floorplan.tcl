@@ -628,46 +628,51 @@ create_keepout_margin \
 
 
 # ============================================================
-# SRAM PLACEMENT - OPTIMIZACION DE CANALES
-#
-# 4 SRAM a la izquierda y 4 a la derecha.
-# Logica en la columna central.
-# CORE: 193.872 x 153.552 um
+# PLACEMENT BLOCKAGES - SRAM
+# Concentrar la logica en el canal central
 # ============================================================
 
-# Coordenadas X relativas al core.
-# Se aumenta la separacion entre SRAM de cada pareja.
-set SRAM_X_UM {2.016 44.352 108.192 150.528}
+# Limites relativos al core
+set CORE_X0 $CORE_OFFSET_X_UM
+set CORE_Y0 $CORE_OFFSET_Y_UM
 
-# Dos filas de SRAM: banco 0 abajo, banco 1 arriba.
-set SRAM_Y_UM {1.680 80.136}
+set CORE_X1 [expr {$CORE_X0 + $CORE_WIDTH_UM}]
+set CORE_Y1 [expr {$CORE_Y0 + $CORE_HEIGHT_UM}]
 
-# Orientaciones actuales.
-set SRAM_ORIENT {MY R0 MY R0}
+# Dimensiones nominales de las SRAM
+set SRAM_W_UM 40.176
 
-# Colocacion de las ocho memorias.
-foreach bank {0 1} y $SRAM_Y_UM {
+# Limite derecho del grupo izquierdo
+set LEFT_EDGE [expr {
+    $CORE_X0 + [lindex $SRAM_X_UM 1] + $SRAM_W_UM
+}]
 
-    foreach lane {0 1 2 3} \
-        x $SRAM_X_UM \
-        orient $SRAM_ORIENT {
+# Limite izquierdo del grupo derecho
+set RIGHT_EDGE [expr {
+    $CORE_X0 + [lindex $SRAM_X_UM 2]
+}]
 
-        # Obtener la SRAM correspondiente.
-        set macro [get_cells \
-            u_data_sram/u_sram_b${bank}_l${lane}]
+# Margen adicional alrededor de las SRAM
+set PB_MARGIN_UM 2.0
 
-        # Convertir a coordenadas absolutas del die.
-        set x_abs [expr {$CORE_OFFSET_X_UM + $x}]
-        set y_abs [expr {$CORE_OFFSET_Y_UM + $y}]
+set PB_LEFT_X1 [expr {$LEFT_EDGE + $PB_MARGIN_UM}]
+set PB_RIGHT_X0 [expr {$RIGHT_EDGE - $PB_MARGIN_UM}]
 
-        # Colocar, orientar y fijar.
-        set_cell_location \
-            -coordinates [list $x_abs $y_abs] \
-            -orientation $orient \
-            -fixed \
-            $macro
-    }
-}
+# Bloqueo lateral izquierdo
+create_placement_blockage \
+    -name PB_SRAM_LEFT \
+    -type hard \
+    -boundary [list \
+        [list $CORE_X0 $CORE_Y0] \
+        [list $PB_LEFT_X1 $CORE_Y1]]
+
+# Bloqueo lateral derecho
+create_placement_blockage \
+    -name PB_SRAM_RIGHT \
+    -type hard \
+    -boundary [list \
+        [list $PB_RIGHT_X0 $CORE_Y0] \
+        [list $CORE_X1 $CORE_Y1]]
 
 
 
