@@ -630,13 +630,13 @@ set sample_sram [lindex [get_object_name $SRAM_MACROS] 0]
 set sram_w [get_attribute [get_cells $sample_sram] width]
 set sram_h [get_attribute [get_cells $sample_sram] height]
 
-# 2. Borde de referencia (el rectángulo verde)
-lassign [get_attribute [current_block] core_area] ll ur
-lassign $ll AREA_X_LO AREA_Y_LO
-lassign $ur AREA_X_HI AREA_Y_HI
+# 2. Borde de referencia: el core, igual que en initialize_floorplan
+set AREA_X_LO $CORE_OFFSET_X_UM
+set AREA_Y_LO $CORE_OFFSET_Y_UM
+set AREA_X_HI [expr {$DIE_WIDTH_UM  - $CORE_OFFSET_X_UM}]
+set AREA_Y_HI [expr {$DIE_HEIGHT_UM - $CORE_OFFSET_Y_UM}]
 
-
-set SPACING_MACRO_X 2.688;# canal entre las dos macros de cada lado
+set SPACING_MACRO_X 2.688   ;# canal entre las dos macros de cada lado
 
 # 3. Hueco de lógica derivado, con las macros pegadas a los bordes
 set AREA_W [expr {$AREA_X_HI - $AREA_X_LO}]
@@ -648,16 +648,14 @@ puts "INFO: area_w=$AREA_W sram_w=$sram_w logic_gap=$LOGIC_GAP"
 
 # 4. Coordenadas absolutas, pegadas al borde y snapeadas a la rejilla
 set SRAM_X_UM [list \
-    $AREA_X_LO \
-    [expr {$AREA_X_LO + $sram_w + $SPACING_MACRO_X}] \
-    [expr {$AREA_X_HI - 2*$sram_w - $SPACING_MACRO_X}] \
-    [expr {$AREA_X_HI - $sram_w}] ]
+    [expr {ceil($AREA_X_LO / $site_W) * $site_W}] \
+    [expr {ceil(($AREA_X_LO + $sram_w + $SPACING_MACRO_X) / $site_W) * $site_W}] \
+    [expr {floor(($AREA_X_HI - 2*$sram_w - $SPACING_MACRO_X) / $site_W) * $site_W}] \
+    [expr {floor(($AREA_X_HI - $sram_w) / $site_W) * $site_W}] ]
 set SRAM_Y_UM [list \
-    $AREA_Y_LO \
-    [expr {$AREA_Y_HI - $sram_h}] ]
+    [expr {ceil($AREA_Y_LO / $site_H) * $site_H}] \
+    [expr {floor(($AREA_Y_HI - $sram_h) / $site_H) * $site_H}] ]
 
-set SRAM_X_UM [lmap x $SRAM_X_UM {expr {round($x / $site_W) * $site_W}}]
-set SRAM_Y_UM [lmap y $SRAM_Y_UM {expr {round($y / $site_H) * $site_H}}]
 set SRAM_ORIENT {MY MY R0 R0}
 
 # 5. Colocación: bank = fila (Y), lane = columna (X)
@@ -673,8 +671,8 @@ foreach bank {0 1} y $SRAM_Y_UM {
 
 # 6. Placement blockages (se calculan a partir de las posiciones de las macros)
 # Ancho/alto totales del área a cubrir
-set DIE_X_MAX [expr {$AREA_X_LO + $CORE_WIDTH_UM}]
-set DIE_Y_MAX [expr {$AREA_Y_LO + $CORE_HEIGHT_UM}]
+set DIE_X_MAX $AREA_X_HI
+set DIE_Y_MAX $AREA_Y_HI
 
 # Y de las filas de macros: [bottom_lo bottom_hi top_lo top_hi]
 set y0_lo [lindex $SRAM_Y_UM 0]
@@ -693,7 +691,7 @@ foreach x $SRAM_X_UM {
 set FP_BLOCKAGES {}
 
 # Franjas superior e inferior (debajo de la fila 0 y encima de la fila 1)
-lappend FP_BLOCKAGES [list [list $AREA_X_LO $CORE_OFFSET_Y_UM] [list $AREA_X_HI $y0_lo]]
+lappend FP_BLOCKAGES [list [list $AREA_X_LO $AREA_Y_LO] [list $AREA_X_HI $y0_lo]]
 lappend FP_BLOCKAGES [list [list $AREA_X_LO $y1_hi] [list $AREA_X_HI $AREA_Y_HI]]
 
 # Huecos en X (borde izq, canales entre macros, borde der), sin cubrir la zona de lógica central
