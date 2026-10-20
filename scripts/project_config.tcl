@@ -348,7 +348,7 @@ set OUTPUT_LOAD_PF       0.05
 # These define the intended width and height of the placement core.
 # -----------------------------------------------------------------------------
 
-set CORE_WIDTH_UM   193.872
+set CORE_WIDTH_UM   185.472
 set CORE_HEIGHT_UM  153.552
 
 
