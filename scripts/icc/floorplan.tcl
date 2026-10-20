@@ -627,32 +627,26 @@ create_keepout_margin \
 
 
 
+
+
 # ============================================================
 # OPTIONAL MANUAL SRAM PLACEMENT
-# 4 SRAM a la izquierda y 4 a la derecha
-# Bloqueos parciales para favorecer la logica central
 # ============================================================
 
-# ------------------------------------------------------------
-# 1. Coordenadas y orientaciones de las SRAM
-# ------------------------------------------------------------
+# SRAM geometry
+set SRAM_W_UM 40.176
+set SRAM_H_UM 71.736
 
-set SRAM_X_UM {2.016 44.352 99.792 142.128}
+# Symmetric SRAM placement
+set SRAM_X_UM {2.016 44.352 100.944 143.280}
 set SRAM_Y_UM {1.680 80.136}
-set SRAM_ORIENT {MY R0 MY R0}
+set SRAM_ORIENT {MY MY R0 R0}
 
-# ------------------------------------------------------------
-# 2. Posicionamiento manual de las 8 SRAM
-# ------------------------------------------------------------
-
+# Place and fix all eight SRAM macros
 foreach bank {0 1} y $SRAM_Y_UM {
+    foreach lane {0 1 2 3} x $SRAM_X_UM orient $SRAM_ORIENT {
 
-    foreach lane {0 1 2 3} \
-        x $SRAM_X_UM \
-        orient $SRAM_ORIENT {
-
-        set macro [get_cells \
-            u_data_sram/u_sram_b${bank}_l${lane}]
+        set macro [get_cells u_data_sram/u_sram_b${bank}_l${lane}]
 
         set x_abs [expr {$CORE_OFFSET_X_UM + $x}]
         set y_abs [expr {$CORE_OFFSET_Y_UM + $y}]
@@ -664,56 +658,42 @@ foreach bank {0 1} y $SRAM_Y_UM {
     }
 }
 
-# ------------------------------------------------------------
-# 3. Limites del core
-# ------------------------------------------------------------
-
-set CORE_X0 $CORE_OFFSET_X_UM
-set CORE_Y0 $CORE_OFFSET_Y_UM
-
-set CORE_X1 [expr {$CORE_X0 + $CORE_WIDTH_UM}]
-set CORE_Y1 [expr {$CORE_Y0 + $CORE_HEIGHT_UM}]
-
-# ------------------------------------------------------------
-# 4. Limites de los grupos de SRAM
-# ------------------------------------------------------------
-
-set SRAM_W_UM 40.176
-set PB_MARGIN_UM 1.0
-
-set LEFT_EDGE [expr {
-    $CORE_X0 + [lindex $SRAM_X_UM 1] + $SRAM_W_UM
+# Narrow channels between SRAM pairs
+set GAP_LEFT_X0 [expr {
+    $CORE_OFFSET_X_UM + [lindex $SRAM_X_UM 0] + $SRAM_W_UM
+}]
+set GAP_LEFT_X1 [expr {
+    $CORE_OFFSET_X_UM + [lindex $SRAM_X_UM 1]
 }]
 
-set RIGHT_EDGE [expr {
-    $CORE_X0 + [lindex $SRAM_X_UM 2]
+set GAP_RIGHT_X0 [expr {
+    $CORE_OFFSET_X_UM + [lindex $SRAM_X_UM 2] + $SRAM_W_UM
+}]
+set GAP_RIGHT_X1 [expr {
+    $CORE_OFFSET_X_UM + [lindex $SRAM_X_UM 3]
 }]
 
-set PB_LEFT_X1 [expr {$LEFT_EDGE + $PB_MARGIN_UM}]
-set PB_RIGHT_X0 [expr {$RIGHT_EDGE - $PB_MARGIN_UM}]
+# Block only narrow SRAM-to-SRAM channels
+foreach bank {0 1} y $SRAM_Y_UM {
 
-# ------------------------------------------------------------
-# 5. Bloqueos parciales de colocacion
-# ------------------------------------------------------------
+    set row_y0 [expr {$CORE_OFFSET_Y_UM + $y}]
+    set row_y1 [expr {$row_y0 + $SRAM_H_UM}]
 
-# Restringir un 20 % de la capacidad lateral
-set PB_BLOCKED_PERCENTAGE 20
+    create_placement_blockage \
+        -name FP_GAP_LEFT_$bank \
+        -type hard \
+        -boundary [list \
+            [list $GAP_LEFT_X0 $row_y0] \
+            [list $GAP_LEFT_X1 $row_y1]]
 
-create_placement_blockage \
-    -name PB_SRAM_LEFT \
-    -type partial \
-    -blocked_percentage $PB_BLOCKED_PERCENTAGE \
-    -boundary [list \
-        [list $CORE_X0 $CORE_Y0] \
-        [list $PB_LEFT_X1 $CORE_Y1]]
+    create_placement_blockage \
+        -name FP_GAP_RIGHT_$bank \
+        -type hard \
+        -boundary [list \
+            [list $GAP_RIGHT_X0 $row_y0] \
+            [list $GAP_RIGHT_X1 $row_y1]]
+}
 
-create_placement_blockage \
-    -name PB_SRAM_RIGHT \
-    -type partial \
-    -blocked_percentage $PB_BLOCKED_PERCENTAGE \
-    -boundary [list \
-        [list $PB_RIGHT_X0 $CORE_Y0] \
-        [list $CORE_X1 $CORE_Y1]]
 
 
 
