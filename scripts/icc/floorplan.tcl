@@ -629,10 +629,7 @@ set sample_sram [lindex [get_object_name $SRAM_MACROS] 0]
 set sram_w [get_attribute [get_cells $sample_sram] width]
 set sram_h [get_attribute [get_cells $sample_sram] height]
 
-# 2. Parámetros de alineamiento y márgenes (múltiplos exactos de grid: 0.024 um en X, 0.168 um en Y)
-#    - MARGIN_X = 0.504 um = 21 * 0.024 um  (mínimo: keepout X = 0.480 um)
-#    - MARGIN_Y = 0.840 um =  5 * 0.168 um  (mínimo: keepout Y = 0.840 um)
-#    - SPACING_MACRO_X = 5.376 um = 224 * 0.024 um (antes 2.688; mínimo 2 * 0.480 = 0.960 um)
+# 2. Parámetros de alineamiento y márgenes
 set MARGIN_X 0.504
 set MARGIN_Y 0.840
 set SPACING_MACRO_X 5.376
@@ -647,8 +644,7 @@ set SRAM_X_RIGHT_IN_REL  [expr {$SRAM_X_RIGHT_OUT_REL - $sram_w - $SPACING_MACRO
 set SRAM_Y_BOT_REL       $MARGIN_Y
 set SRAM_Y_TOP_REL       [expr {$CORE_HEIGHT_UM - $MARGIN_Y - $sram_h}]
 
-# 4. Coordenadas absolutas respecto al Die (redondeadas al grid site_W=0.024 y site_H=0.168
-#    para que al restar sram_w y sram_h nunca queden fuera de grilla)
+# 4. Coordenadas absolutas respecto al Die (sintaxis cerrada correctamente)
 set X_LEFT_OUT_ABS  [expr {round(($CORE_OFFSET_X_UM + $SRAM_X_LEFT_OUT_REL)  / $site_W) * $site_W}]
 set X_LEFT_IN_ABS   [expr {round(($CORE_OFFSET_X_UM + $SRAM_X_LEFT_IN_REL)   / $site_W) * $site_W}]
 set X_RIGHT_IN_ABS  [expr {round(($CORE_OFFSET_X_UM + $SRAM_X_RIGHT_IN_REL)  / $site_W) * $site_W}]
@@ -657,6 +653,19 @@ set X_RIGHT_OUT_ABS [expr {round(($CORE_OFFSET_X_UM + $SRAM_X_RIGHT_OUT_REL) / $
 set Y_BOT_ABS       [expr {round(($CORE_OFFSET_Y_UM + $SRAM_Y_BOT_REL)       / $site_H) * $site_H}]
 set Y_TOP_ABS       [expr {round(($CORE_OFFSET_Y_UM + $SRAM_Y_TOP_REL)       / $site_H) * $site_H}]
 
+# 5. APLICAR POSICIÓN A LAS MACROS (El paso faltante)
+# Asegúrate de desanclar las macros si estaban en fixed
+set_attribute -objects $SRAM_MACROS -name physical_status -value unlocked
+
+# Asignar coordenadas a cada macro específica (ajusta los nombres de instancia según tu diseño)
+# Ejemplo para 4 macros:
+set_cell_location -coordinates [list $X_LEFT_OUT_ABS $Y_BOT_ABS] [get_cells "..._b0_i0"]
+set_cell_location -coordinates [list $X_LEFT_IN_ABS  $Y_BOT_ABS] [get_cells "..._b0_i1"]
+set_cell_location -coordinates [list $X_LEFT_OUT_ABS $Y_TOP_ABS] [get_cells "..._b0_i2"]
+set_cell_location -coordinates [list $X_LEFT_IN_ABS  $Y_TOP_ABS] [get_cells "..._b0_i3"]
+
+# Volver a fijarlas para que el placer no las desplace
+set_attribute -objects $SRAM_MACROS -name physical_status -value fixed
 # -----------------------------------------------------------------------------
 # COLOCACIÓN DE LAS 8 INSTANCIAS
 # -----------------------------------------------------------------------------
