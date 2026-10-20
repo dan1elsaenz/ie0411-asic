@@ -675,45 +675,57 @@ foreach bank {0 1} y $SRAM_Y_UM {
     }
 }
 
+# 6. Placement blockages (se calculan a partir de las posiciones de las macros)
+# Ancho/alto totales del área a cubrir
+set DIE_X_MAX [expr {$CORE_OFFSET_X_UM + $CORE_WIDTH_UM}]
+set DIE_Y_MAX [expr {$CORE_OFFSET_Y_UM + $CORE_HEIGHT_UM}]
 
-# -----------------------------------------------------------------------------
-# PLACEMENT BLOCKAGES PARA CANALES Y BORDES SIN PG
-# -----------------------------------------------------------------------------
-# Bloquea los canales estrechos entre pares de macros para que el legalizador
-# no coloque celdas estándar en áreas sin tiras ME1 de potencia.
-# Se suma/resta $site_W (0.024 um) para no tocar el borde físico de la macro.
-set FP_BLOCKAGES [list]
+# Y de las filas de macros: [bottom_lo bottom_hi top_lo top_hi]
+set y0_lo [lindex $SRAM_Y_UM 0]
+set y0_hi [expr {$y0_lo + $sram_h}]
+set y1_lo [lindex $SRAM_Y_UM 1]
+set y1_hi [expr {$y1_lo + $sram_h}]
 
-# Canal esquina izquierda (entre L0 y L1 / L2 y L3)
-set blk_l_xlo [expr {$X_LEFT_OUT_ABS + $sram_w + $site_W}]
-set blk_l_xhi [expr {$X_LEFT_IN_ABS - $site_W}]
+# X de cada macro: [lo hi]
+set x_lo {}
+set x_hi {}
+foreach x $SRAM_X_UM {
+    lappend x_lo $x
+    lappend x_hi [expr {$x + $sram_w}]
+}
 
-# Canal esquina derecha (entre L0 y L1 / L2 y L3)
-set blk_r_xlo [expr {$X_RIGHT_IN_ABS + $sram_w + $site_W}]
-set blk_r_xhi [expr {$X_RIGHT_OUT_ABS - $site_W}]
+set FP_BLOCKAGES {}
 
-# Alturas de fila inferior y superior
-set blk_bot_ylo $Y_BOT_ABS
-set blk_bot_yhi [expr {$blk_bot_ylo + $sram_h}]
+# Franjas superior e inferior (debajo de la fila 0 y encima de la fila 1)
+lappend FP_BLOCKAGES [list [list $CORE_OFFSET_X_UM $CORE_OFFSET_Y_UM] [list $DIE_X_MAX $y0_lo]]
+lappend FP_BLOCKAGES [list [list $CORE_OFFSET_X_UM $y1_hi] [list $DIE_X_MAX $DIE_Y_MAX]]
 
-set blk_top_ylo $Y_TOP_ABS
-set blk_top_yhi [expr {$blk_top_ylo + $sram_h}]
+# Huecos en X (borde izq, canales entre macros, borde der), sin cubrir la zona de lógica central
+set gaps [list \
+    [list $CORE_OFFSET_X_UM [lindex $x_lo 0]] \
+    [list [lindex $x_hi 0] [lindex $x_lo 1]] \
+    [list [lindex $x_hi 1] [expr {[lindex $x_hi 1] + 0}]] \
+    [list [lindex $x_hi 2] [lindex $x_lo 3]] \
+    [list [lindex $x_hi 3] $DIE_X_MAX] \
+]
 
-# Registrar bloqueos de los 4 canales entre macros
-lappend FP_BLOCKAGES [list [list $blk_l_xlo $blk_bot_ylo] [list $blk_l_xhi $blk_bot_yhi]]
-lappend FP_BLOCKAGES [list [list $blk_l_xlo $blk_top_ylo] [list $blk_l_xhi $blk_top_yhi]]
-lappend FP_BLOCKAGES [list [list $blk_r_xlo $blk_bot_ylo] [list $blk_r_xhi $blk_bot_yhi]]
-lappend FP_BLOCKAGES [list [list $blk_r_xlo $blk_top_ylo] [list $blk_r_xhi $blk_top_yhi]]
+# Aplicar los huecos en ambas filas de macros
+foreach {ylo yhi} [list $y0_lo $y0_hi $y1_lo $y1_hi] {
+    foreach g $gaps {
+        lassign $g xlo xhi
+        if {$xhi > $xlo} {
+            lappend FP_BLOCKAGES [list [list $xlo $ylo] [list $xhi $yhi]]
+        }
+    }
+}
 
-# Crear los blockages en ICC2
 set i 0
 foreach box $FP_BLOCKAGES {
     create_placement_blockage \
-        -name FP_BLOCKAGE_CORNER_[incr i] \
+        -name FP_BLOCKAGE_[incr i] \
         -type hard \
         -boundary $box
 }
-
 
 ##########################################################################################
 # INITIAL FLOORPLAN PLACEMENT
