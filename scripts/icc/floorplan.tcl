@@ -625,16 +625,18 @@ create_keepout_margin \
 ##########################################################################################
 
 # 1. Obtener dimensiones reales de la macro
-set sample_sram [lindex [get_object_name [get_cells -hierarchical -filter "ref_name == $SRAM_MACRO_REF"]] 0]
+set sample_sram [lindex [get_object_name $SRAM_MACROS] 0]
 set sram_w [get_attribute [get_cells $sample_sram] width]
 set sram_h [get_attribute [get_cells $sample_sram] height]
 
 # 2. Parámetros de alineamiento y márgenes (múltiplos exactos de grid: 0.024 um en X, 0.168 um en Y)
+#    - 1.008 um = 42 * 0.024 um (en X) y 6 * 0.168 um (en Y)
+#    - 2.688 um = 112 * 0.024 um (en X) -> (antes 2.668 NO era múltiplo de 0.024)
 set MARGIN_X 1.008
 set MARGIN_Y 1.008
-set SPACING_MACRO_X 2.668
+set SPACING_MACRO_X 2.688
 
-# 3. Coordenadas relativas al Core (185.040 x 161.112 um)
+# 3. Coordenadas relativas al Core
 set SRAM_X_LEFT_OUT_REL  $MARGIN_X
 set SRAM_X_LEFT_IN_REL   [expr {$SRAM_X_LEFT_OUT_REL + $sram_w + $SPACING_MACRO_X}]
 
@@ -644,14 +646,15 @@ set SRAM_X_RIGHT_IN_REL  [expr {$SRAM_X_RIGHT_OUT_REL - $sram_w - $SPACING_MACRO
 set SRAM_Y_BOT_REL       $MARGIN_Y
 set SRAM_Y_TOP_REL       [expr {$CORE_HEIGHT_UM - $MARGIN_Y - $sram_h}]
 
-# 4. Coordenadas absolutas respecto al Die (Offsets: 15.000 um en X, 15.120 um en Y)
-set X_LEFT_OUT_ABS  [expr {$CORE_OFFSET_X_UM + $SRAM_X_LEFT_OUT_REL}]
-set X_LEFT_IN_ABS   [expr {$CORE_OFFSET_X_UM + $SRAM_X_LEFT_IN_REL}]
-set X_RIGHT_IN_ABS  [expr {$CORE_OFFSET_X_UM + $SRAM_X_RIGHT_IN_REL}]
-set X_RIGHT_OUT_ABS [expr {$CORE_OFFSET_X_UM + $SRAM_X_RIGHT_OUT_REL}]
+# 4. Coordenadas absolutas respecto al Die (redondeadas al grid site_W=0.024 y site_H=0.168
+#    para que al restar sram_w y sram_h nunca queden fuera de grilla)
+set X_LEFT_OUT_ABS  [expr {round(($CORE_OFFSET_X_UM + $SRAM_X_LEFT_OUT_REL)  / $site_W) * $site_W}]
+set X_LEFT_IN_ABS   [expr {round(($CORE_OFFSET_X_UM + $SRAM_X_LEFT_IN_REL)   / $site_W) * $site_W}]
+set X_RIGHT_IN_ABS  [expr {round(($CORE_OFFSET_X_UM + $SRAM_X_RIGHT_IN_REL)  / $site_W) * $site_W}]
+set X_RIGHT_OUT_ABS [expr {round(($CORE_OFFSET_X_UM + $SRAM_X_RIGHT_OUT_REL) / $site_W) * $site_W}]
 
-set Y_BOT_ABS       [expr {$CORE_OFFSET_Y_UM + $SRAM_Y_BOT_REL}]
-set Y_TOP_ABS       [expr {$CORE_OFFSET_Y_UM + $SRAM_Y_TOP_REL}]
+set Y_BOT_ABS       [expr {round(($CORE_OFFSET_Y_UM + $SRAM_Y_BOT_REL)       / $site_H) * $site_H}]
+set Y_TOP_ABS       [expr {round(($CORE_OFFSET_Y_UM + $SRAM_Y_TOP_REL)       / $site_H) * $site_H}]
 
 # -----------------------------------------------------------------------------
 # COLOCACIÓN DE LAS 8 INSTANCIAS
@@ -662,67 +665,78 @@ set_cell_location \
     -coordinates [list $X_LEFT_OUT_ABS $Y_BOT_ABS] \
     -orientation MY \
     -fixed \
-    [get_cells u_data_sram/u_sram_b0_l0]
+    [get_cells -hierarchical *u_sram_b0_l0*]
 
 set_cell_location \
     -coordinates [list $X_LEFT_IN_ABS $Y_BOT_ABS] \
     -orientation MY \
     -fixed \
-    [get_cells u_data_sram/u_sram_b0_l1]
+    [get_cells -hierarchical *u_sram_b0_l1*]
 
 # 2. Esquina Superior-Izquierda: Banco 0, lanes 2 y 3 (MY: pines hacia la derecha/centro)
 set_cell_location \
     -coordinates [list $X_LEFT_OUT_ABS $Y_TOP_ABS] \
     -orientation MY \
     -fixed \
-    [get_cells u_data_sram/u_sram_b0_l2]
+    [get_cells -hierarchical *u_sram_b0_l2*]
 
 set_cell_location \
     -coordinates [list $X_LEFT_IN_ABS $Y_TOP_ABS] \
     -orientation MY \
     -fixed \
-    [get_cells u_data_sram/u_sram_b0_l3]
+    [get_cells -hierarchical *u_sram_b0_l3*]
 
 # 3. Esquina Inferior-Derecha: Banco 1, lanes 0 y 1 (R0: pines hacia la izquierda/centro)
 set_cell_location \
     -coordinates [list $X_RIGHT_IN_ABS $Y_BOT_ABS] \
     -orientation R0 \
     -fixed \
-    [get_cells u_data_sram/u_sram_b1_l0]
+    [get_cells -hierarchical *u_sram_b1_l0*]
 
 set_cell_location \
     -coordinates [list $X_RIGHT_OUT_ABS $Y_BOT_ABS] \
     -orientation R0 \
     -fixed \
-    [get_cells u_data_sram/u_sram_b1_l1]
+    [get_cells -hierarchical *u_sram_b1_l1*]
 
 # 4. Esquina Superior-Derecha: Banco 1, lanes 2 y 3 (R0: pines hacia la izquierda/centro)
 set_cell_location \
     -coordinates [list $X_RIGHT_IN_ABS $Y_TOP_ABS] \
     -orientation R0 \
     -fixed \
-    [get_cells u_data_sram/u_sram_b1_l2]
+    [get_cells -hierarchical *u_sram_b1_l2*]
 
 set_cell_location \
     -coordinates [list $X_RIGHT_OUT_ABS $Y_TOP_ABS] \
     -orientation R0 \
     -fixed \
-    [get_cells u_data_sram/u_sram_b1_l3]
+    [get_cells -hierarchical *u_sram_b1_l3*]
+
+set_fixed_objects $SRAM_MACROS
+
+# Verificación: imprimir valores calculados y dónde quedó cada SRAM
+puts "INFO: sram_w = $sram_w   sram_h = $sram_h"
+puts "INFO: X = $X_LEFT_OUT_ABS  $X_LEFT_IN_ABS  $X_RIGHT_IN_ABS  $X_RIGHT_OUT_ABS"
+puts "INFO: Y = $Y_BOT_ABS  $Y_TOP_ABS"
+foreach_in_collection m $SRAM_MACROS {
+    puts "INFO: [get_object_name $m]  bbox=[get_attribute $m bbox]  orient=[get_attribute $m orientation]"
+}
 
 # -----------------------------------------------------------------------------
 # PLACEMENT BLOCKAGES PARA CANALES Y BORDES SIN PG
 # -----------------------------------------------------------------------------
 # Bloquea los canales estrechos entre pares de macros para que el legalizador
 # no coloque celdas estándar en áreas sin tiras ME1 de potencia.
+# Se suma/resta $site_W (0.024 um) para no tocar el borde físico de la macro.
 set FP_BLOCKAGES [list]
 
 # Canal esquina izquierda (entre L0 y L1 / L2 y L3)
-set blk_l_xlo [expr {$X_LEFT_OUT_ABS + $sram_w}]
-set blk_l_xhi $X_LEFT_IN_ABS
+set blk_l_xlo [expr {$X_LEFT_OUT_ABS + $sram_w + $site_W}]
+set blk_l_xhi [expr {$X_LEFT_IN_ABS - $site_W}]
 
 # Canal esquina derecha (entre L0 y L1 / L2 y L3)
-set blk_r_xlo [expr {$X_RIGHT_IN_ABS + $sram_w}]
-set blk_r_xhi $X_RIGHT_OUT_ABS
+set blk_r_xlo [expr {$X_RIGHT_IN_ABS + $sram_w + $site_W}]
+set blk_r_xhi [expr {$X_RIGHT_OUT_ABS - $site_W}]
 
 # Alturas de fila inferior y superior
 set blk_bot_ylo $Y_BOT_ABS
