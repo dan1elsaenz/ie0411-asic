@@ -674,71 +674,7 @@ foreach bank {0 1} y $SRAM_Y_UM {
             [get_cells u_data_sram/u_sram_b${bank}_l${lane}]
     }
 }
-# -----------------------------------------------------------------------------
-# COLOCACIÓN DE LAS 8 INSTANCIAS
-# -----------------------------------------------------------------------------
 
-# 1. Esquina Inferior-Izquierda: Banco 0, lanes 0 y 1 (MY: pines hacia la derecha/centro)
-set_cell_location \
-    -coordinates [list $X_LEFT_OUT_ABS $Y_BOT_ABS] \
-    -orientation MY \
-    -fixed \
-    [get_cells -hierarchical *u_sram_b0_l0*]
-
-set_cell_location \
-    -coordinates [list $X_LEFT_IN_ABS $Y_BOT_ABS] \
-    -orientation MY \
-    -fixed \
-    [get_cells -hierarchical *u_sram_b0_l1*]
-
-# 2. Esquina Superior-Izquierda: Banco 0, lanes 2 y 3 (MY: pines hacia la derecha/centro)
-set_cell_location \
-    -coordinates [list $X_LEFT_OUT_ABS $Y_TOP_ABS] \
-    -orientation MY \
-    -fixed \
-    [get_cells -hierarchical *u_sram_b0_l2*]
-
-set_cell_location \
-    -coordinates [list $X_LEFT_IN_ABS $Y_TOP_ABS] \
-    -orientation MY \
-    -fixed \
-    [get_cells -hierarchical *u_sram_b0_l3*]
-
-# 3. Esquina Inferior-Derecha: Banco 1, lanes 0 y 1 (R0: pines hacia la izquierda/centro)
-set_cell_location \
-    -coordinates [list $X_RIGHT_IN_ABS $Y_BOT_ABS] \
-    -orientation R0 \
-    -fixed \
-    [get_cells -hierarchical *u_sram_b1_l0*]
-
-set_cell_location \
-    -coordinates [list $X_RIGHT_OUT_ABS $Y_BOT_ABS] \
-    -orientation R0 \
-    -fixed \
-    [get_cells -hierarchical *u_sram_b1_l1*]
-
-# 4. Esquina Superior-Derecha: Banco 1, lanes 2 y 3 (R0: pines hacia la izquierda/centro)
-set_cell_location \
-    -coordinates [list $X_RIGHT_IN_ABS $Y_TOP_ABS] \
-    -orientation R0 \
-    -fixed \
-    [get_cells -hierarchical *u_sram_b1_l2*]
-
-set_cell_location \
-    -coordinates [list $X_RIGHT_OUT_ABS $Y_TOP_ABS] \
-    -orientation R0 \
-    -fixed \
-    [get_cells -hierarchical *u_sram_b1_l3*]
-
-set_fixed_objects $SRAM_MACROS
-
-# Verificación: imprimir valores calculados y dónde quedó cada SRAM
-puts "INFO: sram_w = $sram_w   sram_h = $sram_h"
-puts "INFO: X = $X_LEFT_OUT_ABS  $X_LEFT_IN_ABS  $X_RIGHT_IN_ABS  $X_RIGHT_OUT_ABS"
-puts "INFO: Y = $Y_BOT_ABS  $Y_TOP_ABS"
-foreach_in_collection m $SRAM_MACROS {
-    puts "INFO: [get_object_name $m]  bbox=[get_attribute $m bbox]  orient=[get_attribute $m orientation]"
-}
 
 # -----------------------------------------------------------------------------
 # PLACEMENT BLOCKAGES PARA CANALES Y BORDES SIN PG
