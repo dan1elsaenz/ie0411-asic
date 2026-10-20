@@ -624,44 +624,40 @@ create_keepout_margin \
 #
 ##########################################################################################
 
-# Dos filas de 4 macros (bancos 0 y 1), posicionadas con márgenes y spacing
-# propios, alineadas a la rejilla de sitios. Entradas a la izquierda en MY
-# y a la derecha en R0.
-#
-#   | MY |c| MY | lógica | R0 |c| R0 |
 
 # 1. Dimensiones reales de la macro
 set sample_sram [lindex [get_object_name $SRAM_MACROS] 0]
 set sram_w [get_attribute [get_cells $sample_sram] width]
 set sram_h [get_attribute [get_cells $sample_sram] height]
 
-# 2. Parámetros de márgenes y separación
-set MARGIN_X       0.084
-set MARGIN_Y       0.420
-set SPACING_MACRO_X 25.200
+# 2. Borde de referencia (el rectángulo verde)
+lassign [get_attribute [current_block] core_area] ll ur
+lassign $ll AREA_X_LO AREA_Y_LO
+lassign $ur AREA_X_HI AREA_Y_HI
 
-# 3. Coordenadas relativas al core (izq-out, izq-in, der-in, der-out)
-set SRAM_X_REL [list \
-    $MARGIN_X \
-    [expr {$MARGIN_X + $sram_w + $SPACING_MACRO_X}] \
-    [expr {$CORE_WIDTH_UM - $MARGIN_X - 2*$sram_w - $SPACING_MACRO_X}] \
-    [expr {$CORE_WIDTH_UM - $MARGIN_X - $sram_w}] \
-]
-set SRAM_Y_REL [list \
-    $MARGIN_Y \
-    [expr {$CORE_HEIGHT_UM - $MARGIN_Y - $sram_h}] \
-]
 
-# 4. Coordenadas absolutas (respecto al die), snapeadas a la rejilla de sitios
-set SRAM_X_UM {}
-foreach x $SRAM_X_REL {
-    lappend SRAM_X_UM [expr {round(($CORE_OFFSET_X_UM + $x) / $site_W) * $site_W}]
+set SPACING_MACRO_X 2.688;# canal entre las dos macros de cada lado
+
+# 3. Hueco de lógica derivado, con las macros pegadas a los bordes
+set AREA_W [expr {$AREA_X_HI - $AREA_X_LO}]
+set LOGIC_GAP [expr {$AREA_W - 4*$sram_w - 2*$SPACING_MACRO_X}]
+if {$LOGIC_GAP < 0} {
+    error "Las macros no caben: faltan [expr {-$LOGIC_GAP}] um."
 }
-set SRAM_Y_UM {}
-foreach y $SRAM_Y_REL {
-    lappend SRAM_Y_UM [expr {round(($CORE_OFFSET_Y_UM + $y) / $site_H) * $site_H}]
-}
+puts "INFO: area_w=$AREA_W sram_w=$sram_w logic_gap=$LOGIC_GAP"
 
+# 4. Coordenadas absolutas, pegadas al borde y snapeadas a la rejilla
+set SRAM_X_UM [list \
+    $AREA_X_LO \
+    [expr {$AREA_X_LO + $sram_w + $SPACING_MACRO_X}] \
+    [expr {$AREA_X_HI - 2*$sram_w - $SPACING_MACRO_X}] \
+    [expr {$AREA_X_HI - $sram_w}] ]
+set SRAM_Y_UM [list \
+    $AREA_Y_LO \
+    [expr {$AREA_Y_HI - $sram_h}] ]
+
+set SRAM_X_UM [lmap x $SRAM_X_UM {expr {round($x / $site_W) * $site_W}}]
+set SRAM_Y_UM [lmap y $SRAM_Y_UM {expr {round($y / $site_H) * $site_H}}]
 set SRAM_ORIENT {MY MY R0 R0}
 
 # 5. Colocación: bank = fila (Y), lane = columna (X)
@@ -677,8 +673,8 @@ foreach bank {0 1} y $SRAM_Y_UM {
 
 # 6. Placement blockages (se calculan a partir de las posiciones de las macros)
 # Ancho/alto totales del área a cubrir
-set DIE_X_MAX [expr {$CORE_OFFSET_X_UM + $CORE_WIDTH_UM}]
-set DIE_Y_MAX [expr {$CORE_OFFSET_Y_UM + $CORE_HEIGHT_UM}]
+set DIE_X_MAX [expr {$AREA_X_LO + $CORE_WIDTH_UM}]
+set DIE_Y_MAX [expr {$AREA_Y_LO + $CORE_HEIGHT_UM}]
 
 # Y de las filas de macros: [bottom_lo bottom_hi top_lo top_hi]
 set y0_lo [lindex $SRAM_Y_UM 0]
@@ -697,12 +693,12 @@ foreach x $SRAM_X_UM {
 set FP_BLOCKAGES {}
 
 # Franjas superior e inferior (debajo de la fila 0 y encima de la fila 1)
-lappend FP_BLOCKAGES [list [list $CORE_OFFSET_X_UM $CORE_OFFSET_Y_UM] [list $DIE_X_MAX $y0_lo]]
-lappend FP_BLOCKAGES [list [list $CORE_OFFSET_X_UM $y1_hi] [list $DIE_X_MAX $DIE_Y_MAX]]
+lappend FP_BLOCKAGES [list [list $AREA_X_LO $CORE_OFFSET_Y_UM] [list $AREA_X_HI $y0_lo]]
+lappend FP_BLOCKAGES [list [list $AREA_X_LO $y1_hi] [list $AREA_X_HI $AREA_Y_HI]]
 
 # Huecos en X (borde izq, canales entre macros, borde der), sin cubrir la zona de lógica central
 set gaps [list \
-    [list $CORE_OFFSET_X_UM [lindex $x_lo 0]] \
+    [list $AREA_X_LO [lindex $x_lo 0]] \
     [list [lindex $x_hi 0] [lindex $x_lo 1]] \
     [list [lindex $x_hi 1] [expr {[lindex $x_hi 1] + 0}]] \
     [list [lindex $x_hi 2] [lindex $x_lo 3]] \
