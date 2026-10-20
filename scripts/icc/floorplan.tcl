@@ -636,9 +636,9 @@ set sram_w [get_attribute [get_cells $sample_sram] width]
 set sram_h [get_attribute [get_cells $sample_sram] height]
 
 # 2. Parámetros de márgenes y separación
-set MARGIN_X       0.504
-set MARGIN_Y       0.840
-set SPACING_MACRO_X 5.376
+set MARGIN_X       0.84
+set MARGIN_Y       0.420
+set SPACING_MACRO_X 25.200
 
 # 3. Coordenadas relativas al core (izq-out, izq-in, der-in, der-out)
 set SRAM_X_REL [list \
