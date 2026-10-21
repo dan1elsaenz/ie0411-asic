@@ -627,8 +627,6 @@ create_keepout_margin \
 
 
 
-
-
 # ============================================================
 # OPTIONAL MANUAL SRAM PLACEMENT
 # ============================================================
@@ -637,16 +635,19 @@ create_keepout_margin \
 set SRAM_W_UM 40.176
 set SRAM_H_UM 71.736
 
-# Symmetric SRAM placement
-set SRAM_X_UM {2.016 44.352 100.944 143.280}
-set SRAM_Y_UM {1.680 80.136}
+# Symmetric SRAM arrangement
+set SRAM_X_UM {1.176 43.512 98.184 140.520}
+set SRAM_Y_UM {1.680 78.456}
 set SRAM_ORIENT {MY MY R0 R0}
 
-# Place and fix all eight SRAM macros
+# Manual SRAM placement
 foreach bank {0 1} y $SRAM_Y_UM {
-    foreach lane {0 1 2 3} x $SRAM_X_UM orient $SRAM_ORIENT {
+    foreach lane {0 1 2 3} \
+        x $SRAM_X_UM \
+        orient $SRAM_ORIENT {
 
-        set macro [get_cells u_data_sram/u_sram_b${bank}_l${lane}]
+        set macro [get_cells \
+            u_data_sram/u_sram_b${bank}_l${lane}]
 
         set x_abs [expr {$CORE_OFFSET_X_UM + $x}]
         set y_abs [expr {$CORE_OFFSET_Y_UM + $y}]
@@ -658,22 +659,30 @@ foreach bank {0 1} y $SRAM_Y_UM {
     }
 }
 
-# Narrow channels between SRAM pairs
+# Narrow gaps between SRAM pairs
 set GAP_LEFT_X0 [expr {
-    $CORE_OFFSET_X_UM + [lindex $SRAM_X_UM 0] + $SRAM_W_UM
+    $CORE_OFFSET_X_UM +
+    [lindex $SRAM_X_UM 0] +
+    $SRAM_W_UM
 }]
+
 set GAP_LEFT_X1 [expr {
-    $CORE_OFFSET_X_UM + [lindex $SRAM_X_UM 1]
+    $CORE_OFFSET_X_UM +
+    [lindex $SRAM_X_UM 1]
 }]
 
 set GAP_RIGHT_X0 [expr {
-    $CORE_OFFSET_X_UM + [lindex $SRAM_X_UM 2] + $SRAM_W_UM
-}]
-set GAP_RIGHT_X1 [expr {
-    $CORE_OFFSET_X_UM + [lindex $SRAM_X_UM 3]
+    $CORE_OFFSET_X_UM +
+    [lindex $SRAM_X_UM 2] +
+    $SRAM_W_UM
 }]
 
-# Block only narrow SRAM-to-SRAM channels
+set GAP_RIGHT_X1 [expr {
+    $CORE_OFFSET_X_UM +
+    [lindex $SRAM_X_UM 3]
+}]
+
+# Hard blockages in narrow SRAM channels
 foreach bank {0 1} y $SRAM_Y_UM {
 
     set row_y0 [expr {$CORE_OFFSET_Y_UM + $y}]
@@ -693,7 +702,6 @@ foreach bank {0 1} y $SRAM_Y_UM {
             [list $GAP_RIGHT_X0 $row_y0] \
             [list $GAP_RIGHT_X1 $row_y1]]
 }
-
 
 
 
