@@ -637,8 +637,10 @@ set AREA_X_HI [expr {$DIE_WIDTH_UM  - $CORE_OFFSET_X_UM}]
 set AREA_Y_HI [expr {$DIE_HEIGHT_UM - $CORE_OFFSET_Y_UM}]
 
 # Márgenes exteriores y canal entre macros (múltiplos exactos de site_W=0.024 y site_H=0.168)
-set MARGIN_X        2.016   ;# 84 sitios (deja espacio para anillo PG local ME9/ME10 y keepout)
-set MARGIN_Y        2.520   ;# 15 filas  (deja espacio para anillo PG local y ECAPs)
+# MARGIN = 0 -> las macros quedan pegadas al borde del core. El anillo local
+# ME9/ME10 y el keepout de la SRAM caen en la zona core-die (15 um libres).
+set MARGIN_X        0.000
+set MARGIN_Y        0.000
 set SPACING_MACRO_X 2.688   ;# 112 sitios (canal entre las dos macros de cada lado)
 
 # 3. Hueco de lógica derivado
@@ -651,13 +653,15 @@ puts "INFO: area_w=$AREA_W sram_w=$sram_w logic_gap=$LOGIC_GAP"
 
 # 4. Coordenadas absolutas, respetando márgenes y snapeadas a la rejilla
 set SRAM_X_UM [list \
-    [expr {round(($AREA_X_LO + $MARGIN_X) / $site_W) * $site_W}] \
-    [expr {round(($AREA_X_LO + $MARGIN_X + $sram_w + $SPACING_MACRO_X) / $site_W) * $site_W}] \
-    [expr {round(($AREA_X_HI - $MARGIN_X - 2*$sram_w - $SPACING_MACRO_X) / $site_W) * $site_W}] \
-    [expr {round(($AREA_X_HI - $MARGIN_X - $sram_w) / $site_W) * $site_W}] ]
+    [expr {ceil(($AREA_X_LO + $MARGIN_X) / $site_W - 1e-6) * $site_W}] \
+    [expr {ceil(($AREA_X_LO + $MARGIN_X + $sram_w + $SPACING_MACRO_X) / $site_W - 1e-6) * $site_W}] \
+    [expr {floor(($AREA_X_HI - $MARGIN_X - 2*$sram_w - $SPACING_MACRO_X) / $site_W + 1e-6) * $site_W}] \
+    [expr {floor(($AREA_X_HI - $MARGIN_X - $sram_w) / $site_W + 1e-6) * $site_W}] ]
 set SRAM_Y_UM [list \
-    [expr {round(($AREA_Y_LO + $MARGIN_Y) / $site_H) * $site_H}] \
-    [expr {round(($AREA_Y_HI - $MARGIN_Y - $sram_h) / $site_H) * $site_H}] ]
+    [expr {ceil(($AREA_Y_LO + $MARGIN_Y) / $site_H - 1e-6) * $site_H}] \
+    [expr {floor(($AREA_Y_HI - $MARGIN_Y - $sram_h) / $site_H + 1e-6) * $site_H}] ]
+puts "INFO: SRAM X = $SRAM_X_UM"
+puts "INFO: SRAM Y = $SRAM_Y_UM"
 
 set SRAM_ORIENT {MY MY R0 R0}
 
