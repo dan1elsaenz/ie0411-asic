@@ -227,7 +227,7 @@ Fuente: `power.rpt`.
 
 <!-- markdownlint-disable MD013 -->
 
-Se ejecutó el flujo completo `full` en la rama `jmnzzz210/dev`, con el commit `3c4a5a2`. El diseño conserva las ocho macros SRAM y organiza las memorias en dos filas de cuatro, dejando una región central para la lógica. El core configurado para esta corrida mide 185.040 x 161.112 µm y el die 215.04 x 191.352 µm.
+El diseño conserva las ocho macros SRAM y organiza las memorias en dos filas de cuatro, posicionadas en cada esquina, dejando una región central para la lógica. El core configurado para esta corrida mide 185.040 x 161.112 µm y el die 215.04 x 191.352 µm.
 
 | Especificación                   | Baseline | Actual       | Requerimiento | Estado    |
 | :------------------------------- | :------: | :----------: | :-----------: | :-------- |
@@ -427,7 +427,7 @@ A continuación se comparan las potencias consumidas en las pruebas principales:
 
 El objetivo fue reducir las dimensiones del core y organizar manualmente las ocho SRAM para dejar una columna central destinada a la lógica.
 
-El floorplan diseñado utiliza dos grupos laterales de memorias, con cuatro SRAM a cada lado. Los resultados corresponden a la ejecución completa del flujo `full`, asociada al commit `809efbd`.
+El floorplan diseñado utiliza dos grupos laterales de memorias, con cuatro SRAM a cada lado. 
 
 | Especificación                    | Obtenido  | Requerimiento | Estado    |
 | :-------------------------------- | :-------- | :-----------: | :-------- |
