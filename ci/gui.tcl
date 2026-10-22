@@ -81,11 +81,16 @@ if {[info exists last]} {
 
             gui_change_highlight -remove -all_colors
             gui_change_highlight -color $color -collection $objs
+
+            # Vista completa y vista ampliada de la ruta
+            gui_zoom -window $win -fit
+            gui_write_window_image -window $win -format png \
+                -file [file normalize ${out}/${file}.png]
             gui_zoom -window $win -rect [list \
                 [list [expr {[lindex $xs 0] - $mx}] [expr {[lindex $ys 0] - $my}]] \
                 [list [expr {[lindex $xs end] + $mx}] [expr {[lindex $ys end] + $my}]]]
             gui_write_window_image -window $win -format png \
-                -file [file normalize ${out}/${file}.png]
+                -file [file normalize ${out}/${file}_zoom.png]
             incr count
 
             redirect -append -file $rpt {
