@@ -225,7 +225,108 @@ Fuente: `power.rpt`.
 
 ### Brandon Jiménez Campos
 
-Pendiente
+<!-- markdownlint-disable MD013 -->
+
+Se ejecutó el flujo completo `full` en la rama `jmnzzz210/dev`, con el commit `3c4a5a2`. El diseño conserva las ocho macros SRAM y organiza las memorias en dos filas de cuatro, dejando una región central para la lógica. El core configurado para esta corrida mide 185.040 x 161.112 µm y el die 215.04 x 191.352 µm.
+
+| Especificación                   | Baseline | Actual       | Requerimiento | Estado    |
+| :------------------------------- | :------: | :----------: | :-----------: | :-------- |
+| Violaciones de hold              | 245      | 192          | 0             | No cumple |
+| Violaciones de setup             | 0        | 2            | 0             | No cumple |
+| SRAM correctamente implementadas | 8        | 8            | 8             | Cumple    |
+| IR drop VDD                      | 24.362 mV| 19.861 mV    | < 20 mV       | Cumple    |
+| IR drop VSS                      | 24.386 mV| 18.780 mV    | < 20 mV       | Cumple    |
+| Utilización                      | 2.17%    | 42.47%       | > 40%         | Cumple    |
+| Consumo de potencia              | 2.91 mW  | 14.4000 mW   | < 4 mW        | No cumple |
+| Período del reloj                | 20 ns    | 4 ns         | < 5 ns        | Cumple    |
+| Violaciones de enrutamiento (DRC) | 47      | 226          | < 80          | No cumple |
+
+#### Período y síntesis
+
+La corrida usa un período de reloj de 4 ns. En Design Compiler (DC), el WNS de setup fue 0 ns, sin caminos con violaciones de setup. Se reportaron 3962 caminos con violación de hold y un área total de celdas de 9211.995899 µm². Tras la implementación física, el peor slack de setup fue −0.01 ns y quedaron dos caminos con violación de setup, además de 192 violaciones de hold.
+
+#### Floorplan y SRAM
+
+Las ocho SRAM `MEMIP1RW512x8` están distribuidas en dos filas de cuatro. La lógica se ubica principalmente en el canal central entre las filas. Las macros quedaron colocadas y fijas en el resultado final.
+
+| Aspecto              | Configuración                       |
+| :------------------- | :---------------------------------- |
+| Die                  | 215.04 x 191.352 µm                 |
+| Core                 | 185.040 x 161.112 µm                |
+| Distribución SRAM    | 2 filas, 4 macros por fila          |
+| Macros SRAM          | 8 `MEMIP1RW512x8`, colocadas y fijas |
+| Utilización          | 42.47%                              |
+
+| ![Diseño importado](images/brandon/01_imported.png) |
+| :---------------------------------------------------: |
+| *Figura: Diseño importado antes de establecer el floorplan.* |
+
+| ![Floorplan](images/brandon/02_post_floorplan.png) |
+| :--------------------------------------------------: |
+| *Figura: Floorplan con las SRAM en dos filas y la lógica en el canal central.* |
+
+#### Red de alimentación e IR drop
+
+El análisis reporta máximos de 19.861 mV para VDD y 18.780 mV para VSS; ambos cumplen el límite de 20 mV. El cálculo de IR drop usó un presupuesto de potencia de 10 mW. Este presupuesto es el estímulo del análisis de la red y no representa el consumo total medido del diseño.
+
+| Red | IR drop máximo | Requerimiento | Estado |
+| :-- | :------------: | :-----------: | :----: |
+| VDD | 19.861 mV      | < 20 mV       | Cumple |
+| VSS | 18.780 mV      | < 20 mV       | Cumple |
+
+| ![Powerplan](images/brandon/03_post_powerplan.png) |
+| :--------------------------------------------------: |
+| *Figura: Red de alimentación después de powerplan.* |
+
+#### Placement y árbol de reloj
+
+La utilización final fue 42.47%, superior al mínimo de 40%. La etapa de placement mantiene las ocho macros SRAM fijas y distribuye las celdas estándar en el espacio disponible.
+
+| ![Placement](images/brandon/04_post_place.png) |
+| :------------------------------------------------: |
+| *Figura: Celdas estándar después de placement.* |
+
+| ![CTS](images/brandon/05_post_cts.png) |
+| :--------------------------------------: |
+| *Figura: Diseño después de la síntesis del árbol de reloj.* |
+
+#### Routing y resultado final
+
+El routing terminó con 226 violaciones DRC, no cumpliendo el máximo permitido de 80. El reporte indica cero redes abiertas. El setup presenta dos caminos violatorios y el peor slack es −0.01 ns; el conteo final de violaciones de hold es 192.
+
+| ![Routing](images/brandon/06_post_route.png) |
+| :--------------------------------------------: |
+| *Figura: Diseño después del enrutamiento.* |
+
+| ![Layout final](images/brandon/07_post_eco.png) |
+| :------------------------------------------------: |
+| *Figura: Layout final después de la etapa ECO.* |
+
+#### Potencia
+
+La potencia total reportada en ICC2 fue 14.4 mW, por encima del límite de 4 mW. El bloque `u_data_sram` representa 86.18% del total (aproximadamente 12.41 mW), por lo que las SRAM son la principal contribución al consumo en esta corrida.
+
+| Elemento         | Potencia aproximada | Fracción |
+| :--------------- | :-----------------: | :------: |
+| Potencia total   | 14.40 mW            | 100%     |
+| `u_data_sram`    | 12.41 mW            | 86.18%   |
+| Resto del diseño | 1.99 mW             | 13.82%   |
+
+#### Resultados generales
+
+La corrida completa alcanzó el período objetivo menor que 5 ns, una utilización mayor a 40%, las ocho SRAM correctamente colocadas y valores de IR drop dentro del límite. Quedan por corregir las violaciones de hold y setup, la potencia por encima de 4 mW y las violaciones DRC de routing.
+
+| Métrica      | Resultado | Evaluación                         |
+| :----------- | :-------: | :--------------------------------- |
+| SRAM         | 8         | Cumple                             |
+| Setup        | 2         | Requiere optimización               |
+| Hold         | 192       | Requiere optimización               |
+| Utilización  | 42.47%    | Cumple                             |
+| IR drop      | < 20 mV   | Cumple en VDD y VSS                |
+| Potencia     | 14.4 mW   | Supera el límite de 4 mW            |
+| Routing DRC  | 226       | Supera el límite de 80              |
+
+<!-- markdownlint-enable MD013 -->
 
 ### Luis Diego Ramírez Leitón
 
@@ -482,7 +583,7 @@ Como trabajo futuro, se plantea mejorar la utilización del core, distribuir má
 | Ruta        | Período | Utilización | Potencia | Hold | Setup | IR drop | DRC |
 | :---------- | :-----: | :---------: | :------: | :--: | :---: | :-----: | :-: |
 | Baseline    |  20 ns  |    2.17%    | 2.91 mW  | 245  |   0   | 24.4 mV | 47  |
-| Brandon     |         |             |          |      |       |         |     |
+| Brandon     |  4 ns   |   42.47%    | 14.4 mW  | 192  |   2   | 19.9 mV | 226 |
 | Luis Diego  |         |             |          |      |       |         |     |
 | Daniel      |  5 ns   |   43.64%    | 11.5 mW  | 208  |   2   | 20.7 mV | 11  |
 | José Manuel |  5 ns   |   11.16%    | 11.5 mW  | 250  |   0   | 24.1 mV | 10  |
