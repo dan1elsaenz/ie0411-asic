@@ -28,6 +28,7 @@ foreach step $steps {
         puts "INFO: $name no existe en $lib; se omite"
         continue
     }
+    set last $name
 
     if {[catch {
         set win [gui_get_current_window -types Layout -mru]
@@ -38,6 +39,46 @@ foreach step $steps {
     } errorMsg]} {
         puts "CI_WARNING: no se pudo capturar $name: $errorMsg"
     }
+    close_block
+}
+
+# Rutas críticas: sobre el último bloque, resalta la peor ruta de setup (max)
+# y de hold (min), y guarda la captura y el report_timing de cada una
+set critical {
+    max 08_critical_max yellow
+    min 09_critical_min red
+}
+
+if {[info exists last]} {
+    open_block ${lib}:${last}
+    set win [gui_get_current_window -types Layout -mru]
+    set rpt [file normalize ${out}/critical_paths.rpt]
+    close [open $rpt w]
+
+    foreach {type file color} $critical {
+        if {[catch {
+            set path [get_timing_paths -delay_type $type -max_paths 1]
+            set objs [get_attribute [get_attribute $path points] object]
+            set cells [get_cells -quiet -of_objects \
+                [filter_collection $objs "object_class == pin"]]
+            set nets [get_nets -quiet -of_objects $objs]
+
+            gui_change_highlight -remove -all_colors
+            gui_change_highlight -color $color -collection [add_to_collection $cells $nets]
+            gui_zoom -window $win -fit
+            gui_write_window_image -window $win -format png \
+                -file [file normalize ${out}/${file}.png]
+            incr count
+
+            redirect -append -file $rpt {
+                report_timing -delay_type $type -max_paths 1 \
+                    -input_pins -nets -capacitance -significant_digits 4
+            }
+        } errorMsg]} {
+            puts "CI_WARNING: no se pudo capturar la ruta crítica $type: $errorMsg"
+        }
+    }
+    gui_change_highlight -remove -all_colors
     close_block
 }
 
