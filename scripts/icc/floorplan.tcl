@@ -636,25 +636,28 @@ set AREA_Y_LO $CORE_OFFSET_Y_UM
 set AREA_X_HI [expr {$DIE_WIDTH_UM  - $CORE_OFFSET_X_UM}]
 set AREA_Y_HI [expr {$DIE_HEIGHT_UM - $CORE_OFFSET_Y_UM}]
 
-set SPACING_MACRO_X 2.688   ;# canal entre las dos macros de cada lado
+# Márgenes exteriores y canal entre macros (múltiplos exactos de site_W=0.024 y site_H=0.168)
+set MARGIN_X        2.016   ;# 84 sitios (deja espacio para anillo PG local ME9/ME10 y keepout)
+set MARGIN_Y        2.520   ;# 15 filas  (deja espacio para anillo PG local y ECAPs)
+set SPACING_MACRO_X 2.688   ;# 112 sitios (canal entre las dos macros de cada lado)
 
-# 3. Hueco de lógica derivado, con las macros pegadas a los bordes
+# 3. Hueco de lógica derivado
 set AREA_W [expr {$AREA_X_HI - $AREA_X_LO}]
-set LOGIC_GAP [expr {$AREA_W - 4*$sram_w - 2*$SPACING_MACRO_X}]
+set LOGIC_GAP [expr {$AREA_W - 2*$MARGIN_X - 4*$sram_w - 2*$SPACING_MACRO_X}]
 if {$LOGIC_GAP < 0} {
     error "Las macros no caben: faltan [expr {-$LOGIC_GAP}] um."
 }
 puts "INFO: area_w=$AREA_W sram_w=$sram_w logic_gap=$LOGIC_GAP"
 
-# 4. Coordenadas absolutas, pegadas al borde y snapeadas a la rejilla
+# 4. Coordenadas absolutas, respetando márgenes y snapeadas a la rejilla
 set SRAM_X_UM [list \
-    [expr {ceil($AREA_X_LO / $site_W) * $site_W}] \
-    [expr {ceil(($AREA_X_LO + $sram_w + $SPACING_MACRO_X) / $site_W) * $site_W}] \
-    [expr {floor(($AREA_X_HI - 2*$sram_w - $SPACING_MACRO_X) / $site_W) * $site_W}] \
-    [expr {floor(($AREA_X_HI - $sram_w) / $site_W) * $site_W}] ]
+    [expr {round(($AREA_X_LO + $MARGIN_X) / $site_W) * $site_W}] \
+    [expr {round(($AREA_X_LO + $MARGIN_X + $sram_w + $SPACING_MACRO_X) / $site_W) * $site_W}] \
+    [expr {round(($AREA_X_HI - $MARGIN_X - 2*$sram_w - $SPACING_MACRO_X) / $site_W) * $site_W}] \
+    [expr {round(($AREA_X_HI - $MARGIN_X - $sram_w) / $site_W) * $site_W}] ]
 set SRAM_Y_UM [list \
-    [expr {ceil($AREA_Y_LO / $site_H) * $site_H}] \
-    [expr {floor(($AREA_Y_HI - $sram_h) / $site_H) * $site_H}] ]
+    [expr {round(($AREA_Y_LO + $MARGIN_Y) / $site_H) * $site_H}] \
+    [expr {round(($AREA_Y_HI - $MARGIN_Y - $sram_h) / $site_H) * $site_H}] ]
 
 set SRAM_ORIENT {MY MY R0 R0}
 
@@ -669,36 +672,41 @@ foreach bank {0 1} y $SRAM_Y_UM {
     }
 }
 
-# 6. Placement blockages (se calculan a partir de las posiciones de las macros)
-# Ancho/alto totales del área a cubrir
+# 6. Placement blockages (se calculan a partir de las posiciones de las macros y sus keepouts)
 set DIE_X_MAX $AREA_X_HI
 set DIE_Y_MAX $AREA_Y_HI
 
-# Y de las filas de macros: [bottom_lo bottom_hi top_lo top_hi]
-set y0_lo [lindex $SRAM_Y_UM 0]
-set y0_hi [expr {$y0_lo + $sram_h}]
-set y1_lo [lindex $SRAM_Y_UM 1]
-set y1_hi [expr {$y1_lo + $sram_h}]
+# Y de las filas de macros incluyendo el keepout vertical SRAM_KO_Y (0.840 um)
+set y0_lo [expr {[lindex $SRAM_Y_UM 0] - $SRAM_KO_Y}]
+set y0_hi [expr {[lindex $SRAM_Y_UM 0] + $sram_h + $SRAM_KO_Y}]
+set y1_lo [expr {[lindex $SRAM_Y_UM 1] - $SRAM_KO_Y}]
+set y1_hi [expr {[lindex $SRAM_Y_UM 1] + $sram_h + $SRAM_KO_Y}]
 
-# X de cada macro: [lo hi]
+# X de cada macro incluyendo el keepout horizontal SRAM_KO_X (0.480 um)
 set x_lo {}
 set x_hi {}
 foreach x $SRAM_X_UM {
-    lappend x_lo $x
-    lappend x_hi [expr {$x + $sram_w}]
+    lappend x_lo [expr {$x - $SRAM_KO_X}]
+    lappend x_hi [expr {$x + $sram_w + $SRAM_KO_X}]
 }
 
 set FP_BLOCKAGES {}
 
-# Franjas superior e inferior (debajo de la fila 0 y encima de la fila 1)
-lappend FP_BLOCKAGES [list [list $AREA_X_LO $AREA_Y_LO] [list $AREA_X_HI $y0_lo]]
-lappend FP_BLOCKAGES [list [list $AREA_X_LO $y1_hi] [list $AREA_X_HI $AREA_Y_HI]]
+# Franjas inferior y superior (dejando 1 fila site_H libre en el borde para ECAPs)
+set bot_strip_ylo [expr {$AREA_Y_LO + $site_H}]
+set top_strip_yhi [expr {$AREA_Y_HI - $site_H}]
+
+if {$y0_lo > $bot_strip_ylo} {
+    lappend FP_BLOCKAGES [list [list $AREA_X_LO $bot_strip_ylo] [list $AREA_X_HI $y0_lo]]
+}
+if {$top_strip_yhi > $y1_hi} {
+    lappend FP_BLOCKAGES [list [list $AREA_X_LO $y1_hi] [list $AREA_X_HI $top_strip_yhi]]
+}
 
 # Huecos en X (borde izq, canales entre macros, borde der), sin cubrir la zona de lógica central
 set gaps [list \
     [list $AREA_X_LO [lindex $x_lo 0]] \
     [list [lindex $x_hi 0] [lindex $x_lo 1]] \
-    [list [lindex $x_hi 1] [expr {[lindex $x_hi 1] + 0}]] \
     [list [lindex $x_hi 2] [lindex $x_lo 3]] \
     [list [lindex $x_hi 3] $DIE_X_MAX] \
 ]
@@ -707,7 +715,7 @@ set gaps [list \
 foreach {ylo yhi} [list $y0_lo $y0_hi $y1_lo $y1_hi] {
     foreach g $gaps {
         lassign $g xlo xhi
-        if {$xhi > $xlo} {
+        if {$xhi > $xlo && $yhi > $ylo} {
             lappend FP_BLOCKAGES [list [list $xlo $ylo] [list $xhi $yhi]]
         }
     }
