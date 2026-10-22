@@ -656,6 +656,7 @@ foreach bank {0 1} y $SRAM_Y_UM {
             [get_cells u_data_sram/u_sram_b${bank}_l${lane}]
     }
 }
+set_fixed_objects [get_cells -hierarchical -filter "ref_name == $SRAM_MACRO_REF"]
 ##########################################################################################
 # INITIAL FLOORPLAN PLACEMENT
 #
