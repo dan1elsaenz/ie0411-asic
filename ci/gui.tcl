@@ -63,9 +63,27 @@ if {[info exists last]} {
                 [filter_collection $objs "object_class == pin"]]
             set nets [get_nets -quiet -of_objects $objs]
 
+            set objs [add_to_collection $cells $nets]
+
+            # Encuadre como la tecla f de la GUI: bbox de la ruta + 10% de margen
+            set xs {}
+            set ys {}
+            foreach_in_collection obj $objs {
+                foreach pt [get_attribute -quiet $obj bbox] {
+                    lappend xs [lindex $pt 0]
+                    lappend ys [lindex $pt 1]
+                }
+            }
+            set xs [lsort -real $xs]
+            set ys [lsort -real $ys]
+            set mx [expr {0.1 * ([lindex $xs end] - [lindex $xs 0]) + 5}]
+            set my [expr {0.1 * ([lindex $ys end] - [lindex $ys 0]) + 5}]
+
             gui_change_highlight -remove -all_colors
-            gui_change_highlight -color $color -collection [add_to_collection $cells $nets]
-            gui_zoom -window $win -fit
+            gui_change_highlight -color $color -collection $objs
+            gui_zoom -window $win -rect [list \
+                [list [expr {[lindex $xs 0] - $mx}] [expr {[lindex $ys 0] - $my}]] \
+                [list [expr {[lindex $xs end] + $mx}] [expr {[lindex $ys end] + $my}]]]
             gui_write_window_image -window $win -format png \
                 -file [file normalize ${out}/${file}.png]
             incr count
