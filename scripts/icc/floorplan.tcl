@@ -110,7 +110,7 @@ set_app_options \
 initialize_floorplan \
     -boundary [list \
         [list 0 0] \
-        [list $DIE_WIDTH_UM $DIE_HEIGHT_UM] \
+        [list $CORE_WIDTH_UM $CORE_HEIGHT_UM] \
     ] \
     -core_offset [list \
         $CORE_OFFSET_X_UM \
