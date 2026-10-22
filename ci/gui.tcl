@@ -55,6 +55,9 @@ if {[info exists last]} {
     set rpt [file normalize ${out}/critical_paths.rpt]
     close [open $rpt w]
 
+    set path_objs [dict create]
+    set path_rect [dict create]
+
     foreach {type file color} $critical {
         if {[catch {
             set path [get_timing_paths -delay_type $type -max_paths 1]
@@ -79,26 +82,41 @@ if {[info exists last]} {
             set mx [expr {0.1 * ([lindex $xs end] - [lindex $xs 0]) + 5}]
             set my [expr {0.1 * ([lindex $ys end] - [lindex $ys 0]) + 5}]
 
-            gui_change_highlight -remove -all_colors
-            gui_change_highlight -color $color -collection $objs
-
-            # Vista completa y vista ampliada de la ruta
-            gui_zoom -window $win -fit
-            gui_write_window_image -window $win -format png \
-                -file [file normalize ${out}/${file}.png]
-            gui_zoom -window $win -rect [list \
+            dict set path_objs $type $objs
+            dict set path_rect $type [list \
                 [list [expr {[lindex $xs 0] - $mx}] [expr {[lindex $ys 0] - $my}]] \
                 [list [expr {[lindex $xs end] + $mx}] [expr {[lindex $ys end] + $my}]]]
-            gui_write_window_image -window $win -format png \
-                -file [file normalize ${out}/${file}_zoom.png]
-            incr count
 
             redirect -append -file $rpt {
                 report_timing -delay_type $type -max_paths 1 \
                     -input_pins -nets -capacitance -significant_digits 4
             }
         } errorMsg]} {
-            puts "CI_WARNING: no se pudo capturar la ruta crítica $type: $errorMsg"
+            puts "CI_WARNING: no se pudo obtener la ruta crítica $type: $errorMsg"
+        }
+    }
+
+    # Primero todas las vistas completas: después de un zoom con -rect, el
+    # -fit ya no recentra la ventana y las capturas quedan descuadradas
+    foreach view {full zoom} {
+        foreach {type file color} $critical {
+            if {![dict exists $path_objs $type]} continue
+            if {[catch {
+                gui_change_highlight -remove -all_colors
+                gui_change_highlight -color $color -collection [dict get $path_objs $type]
+                if {$view eq "full"} {
+                    gui_zoom -window $win -fit
+                    set png ${file}.png
+                } else {
+                    gui_zoom -window $win -rect [dict get $path_rect $type]
+                    set png ${file}_zoom.png
+                }
+                gui_write_window_image -window $win -format png \
+                    -file [file normalize ${out}/${png}]
+                incr count
+            } errorMsg]} {
+                puts "CI_WARNING: no se pudo capturar la ruta crítica $type ($view): $errorMsg"
+            }
         }
     }
     gui_change_highlight -remove -all_colors
