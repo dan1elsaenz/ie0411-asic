@@ -734,6 +734,7 @@ create_keepout_margin \
 
 
 
+
 # ============================================================
 # OPTIONAL MANUAL SRAM PLACEMENT
 # ============================================================
@@ -742,13 +743,94 @@ create_keepout_margin \
 set SRAM_W_UM 40.176
 set SRAM_H_UM 71.736
 
-# Symmetric SRAM arrangement
+# SRAM positions and orientations
 set SRAM_X_UM {1.176 43.512 98.184 140.520}
 set SRAM_Y_UM {1.680 78.456}
 set SRAM_ORIENT {MY MY R0 R0}
 
-# Manual SRAM placement
+# SRAM hard keepout dimensions
+set SRAM_KO_X_UM 0.480
+set SRAM_KO_Y_UM 0.840
+
+# Additional clearance from keepout boundaries
+set PB_CLEARANCE_UM 0.120
+
+# ------------------------------------------------------------
+# 1. Calculate narrow channel boundaries
+# ------------------------------------------------------------
+
+set GAP_LEFT_X0 [expr {
+    $CORE_OFFSET_X_UM +
+    [lindex $SRAM_X_UM 0] +
+    $SRAM_W_UM +
+    $SRAM_KO_X_UM +
+    $PB_CLEARANCE_UM
+}]
+
+set GAP_LEFT_X1 [expr {
+    $CORE_OFFSET_X_UM +
+    [lindex $SRAM_X_UM 1] -
+    $SRAM_KO_X_UM -
+    $PB_CLEARANCE_UM
+}]
+
+set GAP_RIGHT_X0 [expr {
+    $CORE_OFFSET_X_UM +
+    [lindex $SRAM_X_UM 2] +
+    $SRAM_W_UM +
+    $SRAM_KO_X_UM +
+    $PB_CLEARANCE_UM
+}]
+
+set GAP_RIGHT_X1 [expr {
+    $CORE_OFFSET_X_UM +
+    [lindex $SRAM_X_UM 3] -
+    $SRAM_KO_X_UM -
+    $PB_CLEARANCE_UM
+}]
+
+# ------------------------------------------------------------
+# 2. Create selective placement blockages
+# ------------------------------------------------------------
+
 foreach bank {0 1} y $SRAM_Y_UM {
+
+    set row_y0 [expr {
+        $CORE_OFFSET_Y_UM +
+        $y +
+        $SRAM_KO_Y_UM +
+        $PB_CLEARANCE_UM
+    }]
+
+    set row_y1 [expr {
+        $CORE_OFFSET_Y_UM +
+        $y +
+        $SRAM_H_UM -
+        $SRAM_KO_Y_UM -
+        $PB_CLEARANCE_UM
+    }]
+
+    create_placement_blockage \
+        -name FP_GAP_LEFT_$bank \
+        -type hard \
+        -boundary [list \
+            [list $GAP_LEFT_X0 $row_y0] \
+            [list $GAP_LEFT_X1 $row_y1]]
+
+    create_placement_blockage \
+        -name FP_GAP_RIGHT_$bank \
+        -type hard \
+        -boundary [list \
+            [list $GAP_RIGHT_X0 $row_y0] \
+            [list $GAP_RIGHT_X1 $row_y1]]
+}
+
+# ------------------------------------------------------------
+# 3. Place and fix all eight SRAM macros
+# ------------------------------------------------------------
+
+foreach bank {0 1} y $SRAM_Y_UM {
+
     foreach lane {0 1 2 3} \
         x $SRAM_X_UM \
         orient $SRAM_ORIENT {
@@ -766,49 +848,8 @@ foreach bank {0 1} y $SRAM_Y_UM {
     }
 }
 
-# Narrow gaps between SRAM pairs
-set GAP_LEFT_X0 [expr {
-    $CORE_OFFSET_X_UM +
-    [lindex $SRAM_X_UM 0] +
-    $SRAM_W_UM
-}]
 
-set GAP_LEFT_X1 [expr {
-    $CORE_OFFSET_X_UM +
-    [lindex $SRAM_X_UM 1]
-}]
 
-set GAP_RIGHT_X0 [expr {
-    $CORE_OFFSET_X_UM +
-    [lindex $SRAM_X_UM 2] +
-    $SRAM_W_UM
-}]
-
-set GAP_RIGHT_X1 [expr {
-    $CORE_OFFSET_X_UM +
-    [lindex $SRAM_X_UM 3]
-}]
-
-# Hard blockages in narrow SRAM channels
-foreach bank {0 1} y $SRAM_Y_UM {
-
-    set row_y0 [expr {$CORE_OFFSET_Y_UM + $y}]
-    set row_y1 [expr {$row_y0 + $SRAM_H_UM}]
-
-    create_placement_blockage \
-        -name FP_GAP_LEFT_$bank \
-        -type hard \
-        -boundary [list \
-            [list $GAP_LEFT_X0 $row_y0] \
-            [list $GAP_LEFT_X1 $row_y1]]
-
-    create_placement_blockage \
-        -name FP_GAP_RIGHT_$bank \
-        -type hard \
-        -boundary [list \
-            [list $GAP_RIGHT_X0 $row_y0] \
-            [list $GAP_RIGHT_X1 $row_y1]]
-}
 
 
 
