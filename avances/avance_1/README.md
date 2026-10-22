@@ -319,7 +319,163 @@ A continuación se comparan las potencias consumidas en las pruebas principales:
 
 ### José Manuel Solís Quesada
 
-Pendiente
+
+<!-- markdownlint-disable MD013 -->
+
+## Avance de implementación física — jmsolque
+
+El objetivo fue reducir las dimensiones del core y organizar manualmente las ocho SRAM para dejar una columna central destinada a la lógica.
+
+El floorplan diseñado utiliza dos grupos laterales de memorias, con cuatro SRAM a cada lado. Los resultados corresponden a la ejecución completa del flujo `full`, asociada al commit `809efbd`.
+
+| Especificación                    | Obtenido  | Requerimiento | Estado    |
+| :-------------------------------- | :-------- | :-----------: | :-------- |
+| Violaciones de hold               | 250       |       0       | No cumple |
+| Violaciones de setup              | 0         |       0       | Cumple    |
+| SRAM correctamente implementadas  | 8         |       8       | Cumple    |
+| IR drop VDD                       | 24.127 mV |    < 20 mV    | No cumple |
+| IR drop VSS                       | 23.212 mV |    < 20 mV    | No cumple |
+| Utilización                       | 11.16%    |     > 40%     | No cumple |
+| Consumo de potencia               | 11.5 mW   |    < 4 mW     | No cumple |
+| Período del reloj                 | 5 ns      |    < 5 ns     | No cumple |
+| Violaciones de enrutamiento (DRC) | 10        |     < 80      | Cumple    |
+
+#### Período
+
+Se utilizó un período de reloj de 5 ns para evaluar el comportamiento de la implementación física.
+
+| Aspecto   | Detalle                                                   |
+| :-------- | :-------------------------------------------------------- |
+| Cambio    | `CLOCK_PERIOD_NS` configurado en 5 ns                      |
+| Hipótesis | Un período menor permite evaluar restricciones exigentes  |
+| Resultado | 0 violaciones de setup y 250 violaciones de hold en ICC2   |
+| Decisión  | Mantener 5 ns temporalmente para evaluar el floorplan      |
+
+En la etapa de síntesis con Design Compiler (DC), se obtuvo un WNS de setup de 0 ns y ninguna violación de setup. Sin embargo, se reportaron 3965 caminos con violaciones de hold.
+
+Después de la implementación física con ICC2, las violaciones de hold se redujeron a 250, manteniendo cero violaciones de setup.
+
+Aunque no existen violaciones de setup, el período de 5 ns todavía no cumple el requerimiento, ya que este exige un valor estrictamente menor que 5 ns.
+
+#### Floorplan
+
+El floorplan concentró la mayor parte del trabajo. Se realizaron ajustes en las dimensiones del core, las coordenadas de las SRAM y las restricciones de placement.
+
+Se implementó una distribución manual de ocho SRAM en dos filas y cuatro columnas. Las memorias se organizaron en dos grupos laterales, dejando un canal central para la colocación de lógica.
+
+| Aspecto                  | Configuración                       |
+| :----------------------- | :---------------------------------- |
+| Ancho del core           | 181.872 µm                          |
+| Alto del core            | 151.872 µm                          |
+| Distribución de SRAM     | 2 filas y 4 columnas                |
+| Coordenadas X            | 1.176, 43.512, 98.184, 140.520 µm   |
+| Coordenadas Y            | 1.680, 78.456 µm                    |
+| Orientación              | `MY MY R0 R0`                       |
+| Región destinada a lógica| Canal central entre grupos de SRAM  |
+
+Las memorias se fijaron mediante `set_cell_location`, utilizando coordenadas relativas al core y sumando los offsets correspondientes.
+
+Se probaron bloqueos de colocación (`hard blockages`) en los canales estrechos entre SRAM. Sin embargo, estas pruebas produjeron errores durante `create_placement_blockage`, por lo que se decidió mantener la colocación manual sin esos bloqueos adicionales.
+
+| Iteración             | Cambio                             | Resultado                              |
+| :-------------------- | :--------------------------------- | :------------------------------------- |
+| Distribución inicial  | SRAM organizadas en dos filas      | Lógica concentrada en regiones libres  |
+| Ajuste de dimensiones | Reducción del core                 | Menor área física disponible           |
+| Blockages manuales    | Restricciones entre SRAM           | Error en `create_placement_blockage`   |
+| Distribución final    | SRAM fijas sin blockages añadidos  | Flujo completo con 10 DRC              |
+
+> [!IMPORTANT]
+> El canal central permite concentrar parte de la lógica entre los grupos de SRAM.
+> Sin embargo, las imágenes de placement muestran que las celdas estándar
+> se concentran principalmente hacia la parte superior del canal.
+>
+> La utilización obtenida fue de 11.16%, todavía por debajo del mínimo
+> requerido de 40%.
+
+| ![Diseño importado](images/jose/01_imported(4).png) |
+| :----------------------------------------------------: |
+| *Figura: Diseño importado antes de establecer el floorplan.* |
+
+| ![Floorplan manual](images/jose/02_post_floorplan(4).png) |
+| :----------------------------------------------------------: |
+| *Figura: Floorplan con las ocho SRAM distribuidas manualmente.* |
+
+| ![Powerplan](images/jose/03_post_powerplan(4).png) |
+| :--------------------------------------------------: |
+| *Figura: Red de alimentación generada alrededor de las SRAM.* |
+
+| ![Placement](images/jose/04_post_place(4).png) |
+| :----------------------------------------------: |
+| *Figura: Distribución de lógica después de placement.* |
+
+| ![CTS](images/jose/05_post_cts(4).png) |
+| :--------------------------------------: |
+| *Figura: Implementación después de la síntesis del árbol de reloj.* |
+
+| ![Routing](images/jose/06_post_route(4).png) |
+| :--------------------------------------------: |
+| *Figura: Implementación después del enrutamiento.* |
+
+| ![Layout final](images/jose/07_post_eco(4).png) |
+| :-----------------------------------------------: |
+| *Figura: Layout final después de la etapa ECO.* |
+
+#### IR drop
+
+El análisis de caída de tensión se realizó utilizando un presupuesto de potencia de 10 mW.
+
+| Red | IR drop obtenido | Requerimiento | Estado    |
+| :-- | :-------------- | :-----------: | :-------- |
+| VDD | 24.127 mV       |    < 20 mV    | No cumple |
+| VSS | 23.212 mV       |    < 20 mV    | No cumple |
+
+Ambas redes presentan caídas de tensión superiores al límite permitido.
+
+La disposición de las SRAM y la distribución de las celdas estándar pueden influir en la demanda de corriente y en las rutas de alimentación, por lo que es necesario continuar evaluando la relación entre el floorplan y la red de potencia.
+
+> [!NOTE]
+> El IR drop reportado corresponde a un análisis con un presupuesto de potencia
+> de 10 mW. No debe interpretarse como una medición directa del consumo total
+> de potencia del diseño.
+
+#### Potencia
+
+Con un período de reloj de 5 ns, la potencia total reportada fue de 11.5 mW, superando el límite de 4 mW.
+
+El bloque `u_data_sram` representa la mayor parte del consumo.
+
+| Elemento            | Potencia  |
+| :------------------ | :-------: |
+| Potencia total      | 11.50 mW  |
+| `u_data_sram`       | 9.95 mW   |
+| Resto del diseño    | 1.55 mW   |
+
+La potencia de las SRAM representa aproximadamente el 86.5% del consumo total.
+
+Esto indica que modificar únicamente las dimensiones del core o la posición de las memorias no garantiza una reducción suficiente de potencia.
+
+#### Resultados generales
+
+La implementación física logró completar el flujo con las ocho SRAM correctamente colocadas, cero violaciones de setup y únicamente 10 violaciones de enrutamiento.
+
+Sin embargo, todavía existen especificaciones pendientes.
+
+| Métrica          | Resultado | Evaluación                              |
+| :--------------- | :-------- | :-------------------------------------- |
+| SRAM             | 8         | Correctamente implementadas             |
+| Setup            | 0         | Cumple                                   |
+| Hold             | 250       | Requiere optimización                    |
+| Utilización      | 11.16%    | Requiere aumentar                       |
+| IR drop          | > 20 mV   | Requiere reducir                        |
+| Potencia         | 11.5 mW   | Supera el límite                        |
+| Routing DRC      | 10        | Cumple                                   |
+
+La principal mejora obtenida fue establecer una distribución manual y reproducible de las SRAM que permitió completar el flujo físico.
+
+Como trabajo futuro, se plantea mejorar la utilización del core, distribuir más uniformemente las celdas estándar, reducir las violaciones de hold y evaluar alternativas para disminuir el IR drop y la potencia.
+
+<!-- markdownlint-enable MD013 -->
+
 
 ### Comparación entre rutas
 
@@ -329,4 +485,4 @@ Pendiente
 | Brandon     |         |             |          |      |       |         |     |
 | Luis Diego  |         |             |          |      |       |         |     |
 | Daniel      |  5 ns   |   43.64%    | 11.5 mW  | 208  |   2   | 20.7 mV | 11  |
-| José Manuel |         |             |          |      |       |         |     |
+| José Manuel |  5 ns   |   11.16%    | 11.5 mW  | 250  |   0   | 24.1 mV | 10  |
