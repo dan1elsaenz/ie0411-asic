@@ -624,6 +624,60 @@ create_keepout_margin \
 #
 ##########################################################################################
 
+# --- Colocación manual: 2 filas x 4 columnas, columna central para la lógica ---
+set first_sram [index_collection $SRAM_MACROS 0]
+set MW [get_attribute $first_sram width]
+set MH [get_attribute $first_sram height]
+
+# Origen de las macros: se asume que el core empieza en el offset
+set X0 $CORE_OFFSET_X_UM
+set Y0 $CORE_OFFSET_Y_UM
+
+set GAP_X   2.0      ;# entre macros del mismo grupo
+set GAP_Y   5.0      ;# canal entre las dos filas
+set LOGIC_W 20.16    ;# columna central de lógica
+
+# Redondea hacia arriba a la grilla y limpia el ruido de punto flotante
+proc snap {v g} {
+    return [format %.3f [expr {ceil($v / $g - 1e-9) * $g}]]
+}
+
+# X en múltiplos de 0.024 um (site), Y en múltiplos de 0.168 um (fila)
+set xs [list \
+    $X0 \
+    [format %.3f [expr {$X0 + [snap [expr {$MW + $GAP_X}] 0.024]}]] \
+    [format %.3f [expr {$X0 + [snap [expr {2*$MW + $GAP_X + $LOGIC_W}] 0.024]}]] \
+    [format %.3f [expr {$X0 + [snap [expr {3*$MW + 2*$GAP_X + $LOGIC_W}] 0.024]}]] \
+]
+
+set ys [list \
+    $Y0 \
+    [format %.3f [expr {$Y0 + [snap [expr {$MH + $GAP_Y}] 0.168]}]] \
+]
+
+# Orientación: izquierda MY, derecha R0 (como José). Verifícala en la imagen.
+set orients [list MY MY R0 R0]
+
+# Revisión de tamaño: ancho y alto totales del arreglo + keepout por lado
+set arr_w [expr {[lindex $xs 3] + $MW - $X0 + 2*$SRAM_KO_X}]
+set arr_h [expr {[lindex $ys 1] + $MH - $Y0 + 2*$SRAM_KO_Y}]
+puts "INFO: Arreglo SRAM = $arr_w x $arr_h um | Core real = $DIE_WIDTH_UM x $DIE_HEIGHT_UM um"
+if {$arr_w > $DIE_WIDTH_UM || $arr_h > $DIE_HEIGHT_UM} {
+    puts "WARNING: el arreglo de SRAM no cabe en el core, aumenta CORE_WIDTH_UM / CORE_HEIGHT_UM"
+}
+
+foreach bank {0 1} {
+    foreach lane {0 1 2 3} {
+        set c [get_cells -hierarchical "*u_sram_b${bank}_l${lane}"]
+        if {[sizeof_collection $c] != 1} {
+            error "No encontré una única SRAM b${bank}_l${lane}"
+        }
+        set_cell_location $c \
+            -coordinates [list [lindex $xs $lane] [lindex $ys $bank]] \
+            -orientation [lindex $orients $lane] \
+            -fixed
+    }
+}
 
 ##########################################################################################
 # INITIAL FLOORPLAN PLACEMENT
