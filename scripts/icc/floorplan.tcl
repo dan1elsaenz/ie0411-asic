@@ -743,12 +743,12 @@ create_keepout_margin \
 set SRAM_W_UM 40.176
 set SRAM_H_UM 71.736
 
-# Original SRAM arrangement
-set SRAM_X_UM {1.176 43.512 98.184 140.520}
-set SRAM_Y_UM {1.680 78.456}
+# Manual SRAM arrangement
+set SRAM_X_UM {0.936 42.072 102.264 143.400}
+set SRAM_Y_UM {0.840 77.616}
 set SRAM_ORIENT {MY MY R0 R0}
 
-# Manual SRAM placement
+# Place and fix the eight SRAM macros
 foreach bank {0 1} y $SRAM_Y_UM {
 
     foreach lane {0 1 2 3} \
@@ -758,8 +758,13 @@ foreach bank {0 1} y $SRAM_Y_UM {
         set macro [get_cells \
             u_data_sram/u_sram_b${bank}_l${lane}]
 
-        set x_abs [expr {$CORE_OFFSET_X_UM + $x}]
-        set y_abs [expr {$CORE_OFFSET_Y_UM + $y}]
+        set x_abs [expr {
+            $CORE_OFFSET_X_UM + $x
+        }]
+
+        set y_abs [expr {
+            $CORE_OFFSET_Y_UM + $y
+        }]
 
         set_cell_location \
             -coordinates [list $x_abs $y_abs] \
@@ -767,6 +772,7 @@ foreach bank {0 1} y $SRAM_Y_UM {
             -fixed $macro
     }
 }
+
 
 
 
