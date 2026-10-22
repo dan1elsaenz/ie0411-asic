@@ -227,7 +227,7 @@ Fuente: `power.rpt`.
 
 <!-- markdownlint-disable MD013 -->
 
-El diseño conserva las ocho macros SRAM y organiza las memorias en dos filas de cuatro, posicionadas en cada esquina, dejando una región central para la lógica. El core configurado para esta corrida mide 185.040 x 161.112 µm y el die 215.04 x 191.352 µm.
+El diseño organiza las memorias en dos filas de cuatro, posicionadas en cada esquina, dejando una región central para la lógica. El core configurado para esta corrida mide 185.040 x 161.112 µm y el die 215.04 x 191.352 µm.
 
 | Especificación                   | Baseline | Actual       | Requerimiento | Estado    |
 | :------------------------------- | :------: | :----------: | :-----------: | :-------- |
