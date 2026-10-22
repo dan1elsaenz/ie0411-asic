@@ -233,7 +233,89 @@ Pendiente
 
 ### Daniel Sáenz Obando
 
-Pendiente
+<!-- markdownlint-disable MD013 -->
+
+El objetivo fue reducir el core y ordenar las SRAM.
+El floorplan diseñado tiene una columna central de lógica y los resultados son de la última ejecución completa del flujo.
+
+| Especificación                   | Baseline  | Actual    | Requerimiento | Estado    |
+| :------------------------------- | :-------- | :-------- | :-----------: | :-------- |
+| Violaciones de hold              | 245       | 208       |       0       | No cumple |
+| Violaciones de setup             | 0         | 2         |       0       | No cumple |
+| SRAM correctamente implementadas | 8         | 8         |       8       | Cumple    |
+| IR drop VDD                      | 24.362 mV | 20.721 mV |    < 20 mV    | No cumple |
+| IR drop VSS                      | 24.386 mV | 19.017 mV |    < 20 mV    | Cumple    |
+| Utilización                      | 2.17%     | 43.64%    |     > 40%     | Cumple    |
+| Consumo de potencia              | 2.91 mW   | 11.5 mW   |    < 4 mW     | No cumple |
+| Período del reloj                | 20 ns     | 5 ns      |    < 5 ns     | Cumple    |
+| Violaciones de enrutamiento      | 47        | 11        |     < 80      | Cumple    |
+
+#### Período
+
+| Aspecto   | Detalle                                      |
+| :-------- | :------------------------------------------- |
+| Cambio    | `CLOCK_PERIOD_NS` con 10, 5, 4 y 3 ns        |
+| Hipótesis | DC ajusta la lógica y cumple timing          |
+| Resultado | 0 violaciones de setup en todos los períodos |
+| Decisión  | Se pasa a ICC2 con 5 ns                      |
+
+El principal problema de subir el período es que la potencia estimada por DC sube de 3.97 mW a 20 ns hasta 25.87 mW a 3 ns.
+
+#### Floorplan
+
+El floorplan concentró la mayor parte del trabajo y se hicieron tres iteraciones.
+
+| Iteración      | Cambio                          | Resultado                   | Causa                                       |
+| :------------- | :------------------------------ | :-------------------------- | :------------------------------------------ |
+| Core corregido | SRAM en 2 filas                 | 2675 sin VDD                | Tiras dentro del halo sin `ME1`             |
+| Franja         | Lógica entre filas              | 1876 sin VDD y 8152 sin VSS | Solo llegó una red                          |
+| Columna        | Lógica entre bancos y blockages | 0 sin VDD ni VSS            | Caben ambas redes y no hay celdas sin `ME1` |
+
+> [!IMPORTANT]
+> `ME1` es la capa que lleva VDD y VSS a las filas de celdas.
+> Alrededor de cada SRAM, `powerplan.tcl` deja 5 µm sin esas líneas.
+> La columna mide 20.16 µm, que resultan de 5 µm de halo por lado más 10.16 µm para la alimentación.
+> El pitch de `ME1` es 10.032 µm, por lo que ese ancho queda justo para una línea de cada red.
+> Además, se agregaron 10 _hard blockages_ en los canales entre SRAM, los bordes y las franjas superior e inferior.
+> Esas zonas no tienen líneas `ME1`, así que los blockages impiden que el placement ponga celdas ahí.
+
+| Aspecto                     | SRAM en 2 filas  | Franja horizontal   | Actual                 |
+| :-------------------------- | :--------------- | :------------------ | :--------------------- |
+| Core                        | 180.5 x 153.6 µm | 180.7 x 179.8 µm    | 193.9 x 153.6 µm       |
+| Zona de lógica              | Tiras de 3-8 µm  | 19.6 µm entre filas | 20.2 µm entre columnas |
+| Celdas sin VDD/VSS          | 2675/2568        | 1876/8152           | 0/0                    |
+| Violaciones de enrutamiento | 4 833            | –                   | 11                     |
+| Utilización                 | 43.25%           | –                   | 43.64%                 |
+
+| ![Floorplan actual](images/daniel/actual_02_post_floorplan.png) |
+| :------------------------------------------------------: |
+|     _Figura: Floorplan actual tras `floorplan.tcl`._     |
+
+| ![Layout final actual](images/daniel/actual_07_post_eco.png) |
+| :---------------------------------------------------: |
+|      _Figura: Layout final actual tras el ECO._       |
+
+#### IR drop
+
+Con un solo pad por red, el IR drop fue de 20.721 mV en VDD y 19.017 mV en VSS.
+Por eso se valoró agregar pads virtuales en el anillo inferior.
+
+> [!NOTE]
+> El IR drop depende del presupuesto de potencia (10 mW en el código).
+
+#### Potencia
+
+A 5 ns la potencia es de 11.5 mW.
+`u_data_sram` consume 9.95 mW, el 86% del total de potencia en la prueba.
+
+A continuación se comparan las potencias consumidas en las pruebas principales:
+
+| Período | Potencia total | `u_data_sram` |
+| :------ | :------------: | :-----------: |
+| 20 ns   |    2.91 mW     |    2.51 mW    |
+| 5 ns    |    11.5 mW     |    9.95 mW    |
+
+<!-- markdownlint-enable MD013 -->
 
 ### José Manuel Solís Quesada
 
@@ -241,10 +323,10 @@ Pendiente
 
 ### Comparación entre rutas
 
-| Ruta        | Período | Utilización | Potencia | Hold | IR drop |
-| :---------- | :-----: | :---------: | :------: | :--: | :-----: |
-| Baseline    |  20 ns  |    2.17%    | 2.91 mW  | 245  | 24.4 mV |
-| Brandon     |         |             |          |      |         |
-| Luis Diego  |         |             |          |      |         |
-| Daniel      |         |             |          |      |         |
-| José Manuel |         |             |          |      |         |
+| Ruta        | Período | Utilización | Potencia | Hold | Setup | IR drop | DRC |
+| :---------- | :-----: | :---------: | :------: | :--: | :---: | :-----: | :-: |
+| Baseline    |  20 ns  |    2.17%    | 2.91 mW  | 245  |   0   | 24.4 mV | 47  |
+| Brandon     |         |             |          |      |       |         |     |
+| Luis Diego  |         |             |          |      |       |         |     |
+| Daniel      |  5 ns   |   43.64%    | 11.5 mW  | 208  |   2   | 20.7 mV | 11  |
+| José Manuel |         |             |          |      |       |         |     |
