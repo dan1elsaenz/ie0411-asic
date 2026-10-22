@@ -494,32 +494,33 @@ Se probaron bloqueos de colocación (`hard blockages`) en los canales estrechos 
 > requerido de 40%.
 
 
-| ![Diseño importado](images/Jose/01_imported(4).png) |
-| :------------------------------------------------: |
+
+| ![Diseño importado](images/Jose/01_imported.png) |
+| :----------------------------------------------: |
 | *Figura: Diseño importado antes de establecer el floorplan.* |
 
-| ![Floorplan manual](images/Jose/02_post_floorplan(4).png) |
-| :------------------------------------------------------: |
+| ![Floorplan manual](images/Jose/02_post_floorplan.png) |
+| :----------------------------------------------------: |
 | *Figura: Floorplan con las ocho SRAM distribuidas manualmente.* |
 
-| ![Powerplan](images/Jose/03_post_powerplan(4).png) |
-| :------------------------------------------------: |
+| ![Powerplan](images/Jose/03_post_powerplan.png) |
+| :---------------------------------------------: |
 | *Figura: Red de alimentación generada alrededor de las SRAM.* |
 
-| ![Placement](images/Jose/04_post_place(4).png) |
-| :--------------------------------------------: |
+| ![Placement](images/Jose/04_post_place.png) |
+| :-----------------------------------------: |
 | *Figura: Distribución de lógica después de placement.* |
 
-| ![CTS](images/Jose/05_post_cts(4).png) |
-| :------------------------------------: |
+| ![CTS](images/Jose/05_post_cts.png) |
+| :---------------------------------: |
 | *Figura: Implementación después de la síntesis del árbol de reloj.* |
 
-| ![Routing](images/Jose/06_post_route(4).png) |
-| :------------------------------------------: |
+| ![Routing](images/Jose/06_post_route.png) |
+| :---------------------------------------: |
 | *Figura: Implementación después del enrutamiento.* |
 
-| ![Layout final](images/Jose/07_post_eco(4).png) |
-| :---------------------------------------------: |
+| ![Layout final](images/Jose/07_post_eco.png) |
+| :------------------------------------------: |
 | *Figura: Layout final después de la etapa ECO.* |
 
 
