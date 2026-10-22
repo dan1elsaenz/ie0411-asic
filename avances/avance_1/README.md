@@ -326,7 +326,47 @@ El bloque `u_data_sram` representa 86.18% del total, por lo que las SRAM son la 
 
 ### Luis Diego Ramírez Leitón
 
-Pendiente.
+El objetivo fue medir el efecto de bajar el período a 4 ns y reducir el core, sin cambiar la posición de las SRAM (colocadas por ICC2) ni los offsets.
+
+| Especificación                    | Baseline  |   Actual   | Requerimiento | Estado    |
+| :-------------------------------- | :-------: | :--------: | :-----------: | :-------- |
+| Violaciones de hold               |    245    |    225     |       0       | No cumple |
+| Violaciones de setup              |     0     |     3      |       0       | No cumple |
+| SRAM correctamente implementadas  |     8     |     8      |       8       | Cumple    |
+| IR drop VDD                       | 24.362 mV | 28.816 mV  |    < 20 mV    | No cumple |
+| IR drop VSS                       | 24.386 mV | 26.030 mV  |    < 20 mV    | No cumple |
+| Utilización                       |   2.17%   |   7.89%    |     > 40%     | No cumple |
+| Consumo de potencia               |  2.91 mW  |  14.4 mW   |    < 4 mW     | No cumple |
+| Período del reloj                 |   20 ns   |    4 ns    |    < 5 ns     | Cumple    |
+| Violaciones de enrutamiento (DRC) |    47     |     97     |     < 80      | No cumple |
+
+#### Período
+
+Se cambió `CLOCK_PERIOD_NS` de 20 a 4 ns.
+En Design Compiler (DC), el WNS de setup fue 0 ns, sin caminos con violación de setup.
+Se reportaron 3962 caminos con violación de hold y un área total de celdas de 9211.996 µm².
+
+Tras la implementación física con ICC2, quedaron 3 violaciones de setup con un peor slack de −0.04 ns, además de 225 violaciones de hold.
+La potencia subió de 2.91 a 14.4 mW.
+El siguiente paso es probar un período de 5 ns y revisar el camino crítico.
+
+#### Floorplan
+
+| Aspecto     | Baseline         | Actual           |
+| :---------- | :--------------- | :--------------- |
+| Core (config) | 300 x 260.064 µm | 192.0 x 168.0 µm |
+| Offsets     | 15.000 / 15.120  | 15.000 / 15.120  |
+| SRAM        | Automático       | Automático       |
+
+La utilización subió de 2.17% a 7.89% solo por hacer pequeño el core. Con las SRAM ocupando 23 111 µm² y 1 050 µm² de keepouts, aún queda mucha capacidad libre. Las otras rutas superaron el 40% con SRAM manuales y blockages, así que ese es el siguiente paso.
+
+#### IR drop
+
+El IR drop fue de 28.816 mV en VDD y 26.030 mV en VSS (presupuesto de 10 mW), peor que el baseline. 
+
+#### Routing
+
+El DRC subió de 47 a 97 por la mayor densidad en un core más pequeño. Falta revisar los reportes para ver qué tipos de violación aumentaron.
 
 ### Daniel Sáenz Obando
 
@@ -566,7 +606,7 @@ Esto indica que modificar únicamente las dimensiones del core o la posición de
 | :---------- | :-----: | :---------: | :------: | :--: | :---: | :-----: | :-: |
 | Baseline    |  20 ns  |    2.17%    | 2.91 mW  | 245  |   0   | 24.4 mV | 47  |
 | Brandon     |  4 ns   |   42.47%    | 14.4 mW  | 192  |   2   | 19.9 mV | 226 |
-| Luis Diego  |         |             |          |      |       |         |     |
+| Luis Diego  |  4 ns   |    7.89%    | 14.4 mW  | 225  |   3   | 28.8 mV |  97 |
 | Daniel      |  5 ns   |   43.82%    | 11.5 mW  | 129  |   0   | 10.4 mV |  4  |
 | José Manuel |  5 ns   |   11.16%    | 11.5 mW  | 250  |   0   | 24.1 mV | 10  |
 
