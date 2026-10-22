@@ -624,104 +624,18 @@ create_keepout_margin \
 #
 ##########################################################################################
 
-
-# 1. Dimensiones reales de la macro
-set sample_sram [lindex [get_object_name $SRAM_MACROS] 0]
-set sram_w [get_attribute [get_cells $sample_sram] width]
-set sram_h [get_attribute [get_cells $sample_sram] height]
-
-# 2. Borde de referencia: el core, igual que en initialize_floorplan
-set AREA_X_LO $CORE_OFFSET_X_UM
-set AREA_Y_LO $CORE_OFFSET_Y_UM
-set AREA_X_HI [expr {$DIE_WIDTH_UM  - $CORE_OFFSET_X_UM}]
-set AREA_Y_HI [expr {$DIE_HEIGHT_UM - $CORE_OFFSET_Y_UM}]
-
-# Márgenes exteriores y canal entre macros (múltiplos exactos de site_W=0.024 y site_H=0.168)
-# MARGIN = 0 -> las macros quedan pegadas al borde del core. El anillo local
-# ME9/ME10 y el keepout de la SRAM caen en la zona core-die (15 um libres).
-set MARGIN_X        0.000
-set MARGIN_Y        0.000
-set SPACING_MACRO_X 2.688   ;# 112 sitios (canal entre las dos macros de cada lado)
-
-# 3. Hueco de lógica derivado
-set AREA_W [expr {$AREA_X_HI - $AREA_X_LO}]
-set LOGIC_GAP [expr {$AREA_W - 2*$MARGIN_X - 4*$sram_w - 2*$SPACING_MACRO_X}]
-if {$LOGIC_GAP < 0} {
-    error "Las macros no caben: faltan [expr {-$LOGIC_GAP}] um."
-}
-puts "INFO: area_w=$AREA_W sram_w=$sram_w logic_gap=$LOGIC_GAP"
-
-# 4. Coordenadas absolutas, respetando márgenes y snapeadas a la rejilla
-set SRAM_X_UM [list \
-    [expr {ceil(($AREA_X_LO + $MARGIN_X) / $site_W - 1e-6) * $site_W}] \
-    [expr {ceil(($AREA_X_LO + $MARGIN_X + $sram_w + $SPACING_MACRO_X) / $site_W - 1e-6) * $site_W}] \
-    [expr {floor(($AREA_X_HI - $MARGIN_X - 2*$sram_w - $SPACING_MACRO_X) / $site_W + 1e-6) * $site_W}] \
-    [expr {floor(($AREA_X_HI - $MARGIN_X - $sram_w) / $site_W + 1e-6) * $site_W}] ]
-set SRAM_Y_UM [list \
-    [expr {ceil(($AREA_Y_LO + $MARGIN_Y) / $site_H - 1e-6) * $site_H}] \
-    [expr {floor(($AREA_Y_HI - $MARGIN_Y - $sram_h) / $site_H + 1e-6) * $site_H}] ]
-puts "INFO: SRAM X = $SRAM_X_UM"
-puts "INFO: SRAM Y = $SRAM_Y_UM"
-
+set SRAM_X_UM   {2.016 46.200 98.184 142.368}
+set SRAM_Y_UM   {4.200 85.176}
 set SRAM_ORIENT {MY MY R0 R0}
 
-# 5. Colocación: bank = fila (Y), lane = columna (X)
-foreach bank {0 1} y $SRAM_Y_UM {
-    foreach lane {0 1 2 3} x $SRAM_X_UM orient $SRAM_ORIENT {
-        set_cell_location \
-            -coordinates [list $x $y] \
-            -orientation $orient \
-            -fixed \
-            [get_cells u_data_sram/u_sram_b${bank}_l${lane}]
-    }
-}
-
-# 6. Placement blockages (se calculan a partir de las posiciones de las macros y sus keepouts)
-set DIE_X_MAX $AREA_X_HI
-set DIE_Y_MAX $AREA_Y_HI
-
-# Y de las filas de macros incluyendo el keepout vertical SRAM_KO_Y (0.840 um)
-set y0_lo [expr {[lindex $SRAM_Y_UM 0] - $SRAM_KO_Y}]
-set y0_hi [expr {[lindex $SRAM_Y_UM 0] + $sram_h + $SRAM_KO_Y}]
-set y1_lo [expr {[lindex $SRAM_Y_UM 1] - $SRAM_KO_Y}]
-set y1_hi [expr {[lindex $SRAM_Y_UM 1] + $sram_h + $SRAM_KO_Y}]
-
-# X de cada macro incluyendo el keepout horizontal SRAM_KO_X (0.480 um)
-set x_lo {}
-set x_hi {}
-foreach x $SRAM_X_UM {
-    lappend x_lo [expr {$x - $SRAM_KO_X}]
-    lappend x_hi [expr {$x + $sram_w + $SRAM_KO_X}]
-}
-
-set FP_BLOCKAGES {}
-
-# Franjas inferior y superior (dejando 1 fila site_H libre en el borde para ECAPs)
-set bot_strip_ylo [expr {$AREA_Y_LO + $site_H}]
-set top_strip_yhi [expr {$AREA_Y_HI - $site_H}]
-
-if {$y0_lo > $bot_strip_ylo} {
-    lappend FP_BLOCKAGES [list [list $AREA_X_LO $bot_strip_ylo] [list $AREA_X_HI $y0_lo]]
-}
-if {$top_strip_yhi > $y1_hi} {
-    lappend FP_BLOCKAGES [list [list $AREA_X_LO $y1_hi] [list $AREA_X_HI $top_strip_yhi]]
-}
-
-# Huecos en X (borde izq, canales entre macros, borde der), sin cubrir la zona de lógica central
-set gaps [list \
-    [list $AREA_X_LO [lindex $x_lo 0]] \
-    [list [lindex $x_hi 0] [lindex $x_lo 1]] \
-    [list [lindex $x_hi 2] [lindex $x_lo 3]] \
-    [list [lindex $x_hi 3] $DIE_X_MAX] \
+set FP_BLOCKAGES [list \
+    {{0 0.168} {185.040 3.360}} \
+    {{0 157.752} {185.040 160.944}} \
 ]
 
-# Aplicar los huecos en ambas filas de macros
-foreach {ylo yhi} [list $y0_lo $y0_hi $y1_lo $y1_hi] {
-    foreach g $gaps {
-        lassign $g xlo xhi
-        if {$xhi > $xlo && $yhi > $ylo} {
-            lappend FP_BLOCKAGES [list [list $xlo $ylo] [list $xhi $yhi]]
-        }
+foreach {ylo yhi} {3.360 76.776 84.336 157.752} {
+    foreach {xlo xhi} {0 1.536 42.672 45.720 138.840 141.888 183.504 185.040} {
+        lappend FP_BLOCKAGES [list [list $xlo $ylo] [list $xhi $yhi]]
     }
 }
 
@@ -733,6 +647,15 @@ foreach box $FP_BLOCKAGES {
         -boundary $box
 }
 
+foreach bank {0 1} y $SRAM_Y_UM {
+    foreach lane {0 1 2 3} x $SRAM_X_UM orient $SRAM_ORIENT {
+        set_cell_location \
+            -coordinates [list $x $y] \
+            -orientation $orient \
+            -fixed \
+            [get_cells u_data_sram/u_sram_b${bank}_l${lane}]
+    }
+}
 ##########################################################################################
 # INITIAL FLOORPLAN PLACEMENT
 #
