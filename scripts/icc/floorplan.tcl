@@ -110,7 +110,7 @@ set_app_options \
 initialize_floorplan \
     -boundary [list \
         [list 0 0] \
-        [list $DIE_WIDTH_UM $DIE_HEIGHT_UM] \
+        [list $CORE_WIDTH_UM $CORE_HEIGHT_UM] \   
     ] \
     -core_offset [list \
         $CORE_OFFSET_X_UM \
@@ -634,8 +634,8 @@ set SRAM_W_UM 40.176
 set SRAM_H_UM 71.736
 
 # Coordinates relative to the core origin (um)
-set SRAM_X_UM {0.936 42.072 102.264 143.400}
-set SRAM_Y_UM {0.840 77.616}
+set SRAM_X_UM {4.704 45.840 106.032 147.168}
+set SRAM_Y_UM {2.184 78.960}
 
 # Orientation of each SRAM column
 set SRAM_ORIENT {MY MY R0 R0}
@@ -662,6 +662,11 @@ foreach bank {0 1} y $SRAM_Y_UM {
             -fixed $macro
     }
 }
+
+
+
+
+
 
 
 
