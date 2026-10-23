@@ -636,7 +636,7 @@ set SRAM_H_UM 71.736
 
 # Coordinates relative to the core origin (um)
 set SRAM_X_UM {4.704 45.840 106.032 147.168}
-set SRAM_Y_UM {2.184 78.960}
+set SRAM_Y_UM {1.344 78.120}
 
 # Orientation of each SRAM column
 set SRAM_ORIENT {MY MY R0 R0}
@@ -653,8 +653,8 @@ foreach bank {0 1} y $SRAM_Y_UM {
             u_data_sram/u_sram_b${bank}_l${lane}]
 
         # Convert relative coordinates to absolute coordinates
-        set x_abs [expr {$CORE_OFFSET_X_UM + $x}]
-        set y_abs [expr {$CORE_OFFSET_Y_UM + $y}]
+        set x_abs [expr {$x}]
+        set y_abs [expr {$y}]
 
         # Set SRAM location, orientation and fixed status
         set_cell_location \
@@ -663,7 +663,6 @@ foreach bank {0 1} y $SRAM_Y_UM {
             -fixed $macro
     }
 }
-
 
 
 
