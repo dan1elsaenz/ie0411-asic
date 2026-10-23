@@ -110,7 +110,7 @@ set_app_options \
 initialize_floorplan \
     -boundary [list \
         [list 0 0] \
-        [list $CORE_WIDTH_UM $CORE_HEIGHT_UM] \
+        [list $DIE_WIDTH_UM $DIE_HEIGHT_UM] \
     ] \
     -core_offset [list \
         $CORE_OFFSET_X_UM \
@@ -625,322 +625,43 @@ create_keepout_margin \
 ##########################################################################################
 
 
-
-
-puts "INFO: Floorplan found $sram_count instances of $SRAM_MACRO_REF"
-
-
-if {$sram_count != $SRAM_MACRO_COUNT} {
-    error "Expected $SRAM_MACRO_COUNT SRAM macros, found $sram_count"
-}
-
-
-# Print the physical dimensions of every SRAM macro.
-#
-# This is useful when inspecting the floorplan and when considering possible
-# macro arrangements.
-
-puts "INFO: SRAM macro dimensions"
-
-foreach_in_collection m $SRAM_MACROS {
-
-    puts "[get_object_name $m] \
-width=[get_attribute $m width] \
-height=[get_attribute $m height]"
-}
-
-
-##########################################################################################
-# SRAM PLACEMENT KEEPOUT
-#
-# Standard cells should not be placed immediately against the boundaries of
-# hard SRAM macros.
-#
-# A HARD keepout margin is therefore created around every SRAM.
-#
-# The baseline keepout is derived directly from the SAED05 placement site:
-#
-#       Horizontal keepout = 20 placement sites
-#       Vertical keepout   = 5 standard-cell row heights
-#
-# Therefore:
-#
-#       SRAM_KO_X = site width  x 20
-#       SRAM_KO_Y = site height x 5
-#
-# This relationship follows the SAED05 reference recommendation.
-#
-# IMPORTANT:
-#
-# This executable keepout uses SRAM_KO_X and SRAM_KO_Y calculated from the
-# technology placement site.
-#
-# It is separate from the SRAM_KEEPOUT_UM project variable printed later in
-# the summary.
-#
-# >>> STUDENTS: DO NOT MODIFY THIS TECHNOLOGY-BASED KEEPOUT <<<
-##########################################################################################
-
-set site_W [get_attribute [get_site_defs unit] width]
-set site_H [get_attribute [get_site_defs unit] height]
-
-set SRAM_KO_X [expr {$site_W * 20.0}]
-set SRAM_KO_Y [expr {$site_H * 5.0}]
-
-create_keepout_margin \
-    $SRAM_MACROS \
-    -type hard \
-    -outer [list \
-        $SRAM_KO_X \
-        $SRAM_KO_Y \
-        $SRAM_KO_X \
-        $SRAM_KO_Y \
-    ]
-
-
-##########################################################################################
-# OPTIONAL MANUAL SRAM PLACEMENT
-#
-# The eight SRAM macros are important floorplanning objects because they are
-# much larger than standard cells and strongly influence:
-#
-#   - Standard-cell placement
-#   - Routing congestion
-#   - Wirelength
-#   - Timing
-#   - Power-distribution geometry
-#
-# By default, no manual locations are specified here.
-#
-# ICC2 therefore determines the SRAM positions during the following
-# floorplan-placement stage.
-#
-# STUDENTS:
-#
-# >>> THIS IS AN INTENDED DESIGN-SPACE EXPLORATION POINT <<<
-#
-# If the project asks you to experiment with macro placement, this is where
-# explicit SRAM locations/orientations can be added.
-#
-# A manual arrangement should still:
-#
-#   - Stay inside the core.
-#   - Respect macro keepouts.
-#   - Remain legal.
-#   - Leave adequate room for routing and PG structures.
-#
-##########################################################################################
-
-
-
-
-
 # ============================================================
-# OPTIONAL MANUAL SRAM PLACEMENT
+# MANUAL SRAM PLACEMENT - 2 BANKS x 4 LANES
 # ============================================================
 
-# SRAM geometry
+# Physical dimensions of each SRAM (um)
 set SRAM_W_UM 40.176
 set SRAM_H_UM 71.736
 
-# Manual SRAM arrangement
+# Coordinates relative to the core origin (um)
 set SRAM_X_UM {0.936 42.072 102.264 143.400}
 set SRAM_Y_UM {0.840 77.616}
+
+# Orientation of each SRAM column
 set SRAM_ORIENT {MY MY R0 R0}
 
-# Place and fix the eight SRAM macros
+# Place the eight SRAM macros
 foreach bank {0 1} y $SRAM_Y_UM {
 
     foreach lane {0 1 2 3} \
         x $SRAM_X_UM \
         orient $SRAM_ORIENT {
 
+        # Get SRAM instance
         set macro [get_cells \
             u_data_sram/u_sram_b${bank}_l${lane}]
 
-        set x_abs [expr {
-            $CORE_OFFSET_X_UM + $x
-        }]
-
-        set y_abs [expr {
-            $CORE_OFFSET_Y_UM + $y
-        }]
-
-        set_cell_location \
-            -coordinates [list $x_abs $y_abs] \
-            -orientation $orient \
-            -fixed $macro
-    }
-}
-
-
-
-
-
-
-##########################################################################################
-# SRAM PLACEMENT KEEPOUT
-#
-# Standard cells should not be placed immediately against the boundaries of
-# hard SRAM macros.
-#
-# A HARD keepout margin is therefore created around every SRAM.
-#
-# The baseline keepout is derived directly from the SAED05 placement site:
-#
-#       Horizontal keepout = 20 placement sites
-#       Vertical keepout   = 5 standard-cell row heights
-#
-# Therefore:
-#
-#       SRAM_KO_X = site width  x 20
-#       SRAM_KO_Y = site height x 5
-#
-# This relationship follows the SAED05 reference recommendation.
-#
-# IMPORTANT:
-#
-# This executable keepout uses SRAM_KO_X and SRAM_KO_Y calculated from the
-# technology placement site.
-#
-# It is separate from the SRAM_KEEPOUT_UM project variable printed later in
-# the summary.
-#
-# >>> STUDENTS: DO NOT MODIFY THIS TECHNOLOGY-BASED KEEPOUT <<<
-##########################################################################################
-
-set site_W [get_attribute [get_site_defs unit] width]
-set site_H [get_attribute [get_site_defs unit] height]
-
-set SRAM_KO_X [expr {$site_W * 20.0}]
-set SRAM_KO_Y [expr {$site_H * 5.0}]
-
-create_keepout_margin \
-    $SRAM_MACROS \
-    -type hard \
-    -outer [list \
-        $SRAM_KO_X \
-        $SRAM_KO_Y \
-        $SRAM_KO_X \
-        $SRAM_KO_Y \
-    ]
-
-
-##########################################################################################
-# OPTIONAL MANUAL SRAM PLACEMENT
-#
-# The eight SRAM macros are important floorplanning objects because they are
-# much larger than standard cells and strongly influence:
-#
-#   - Standard-cell placement
-#   - Routing congestion
-#   - Wirelength
-#   - Timing
-#   - Power-distribution geometry
-#
-# By default, no manual locations are specified here.
-#
-# ICC2 therefore determines the SRAM positions during the following
-# floorplan-placement stage.
-#
-# STUDENTS:
-#
-# >>> THIS IS AN INTENDED DESIGN-SPACE EXPLORATION POINT <<<
-#
-# If the project asks you to experiment with macro placement, this is where
-# explicit SRAM locations/orientations can be added.
-#
-# A manual arrangement should still:
-#
-#   - Stay inside the core.
-#   - Respect macro keepouts.
-#   - Remain legal.
-#   - Leave adequate room for routing and PG structures.
-#
-##########################################################################################
-
-
-
-
-# ============================================================
-# OPTIONAL MANUAL SRAM PLACEMENT
-# ============================================================
-
-# SRAM geometry
-set SRAM_W_UM 40.176
-set SRAM_H_UM 71.736
-
-# Symmetric SRAM arrangement
-set SRAM_X_UM {1.176 43.512 98.184 140.520}
-set SRAM_Y_UM {1.680 78.456}
-set SRAM_ORIENT {MY MY R0 R0}
-
-# Manual SRAM placement
-foreach bank {0 1} y $SRAM_Y_UM {
-    foreach lane {0 1 2 3} \
-        x $SRAM_X_UM \
-        orient $SRAM_ORIENT {
-
-        set macro [get_cells \
-            u_data_sram/u_sram_b${bank}_l${lane}]
-
+        # Convert relative coordinates to absolute coordinates
         set x_abs [expr {$CORE_OFFSET_X_UM + $x}]
         set y_abs [expr {$CORE_OFFSET_Y_UM + $y}]
 
+        # Set SRAM location, orientation and fixed status
         set_cell_location \
             -coordinates [list $x_abs $y_abs] \
             -orientation $orient \
             -fixed $macro
     }
 }
-
-# Narrow gaps between SRAM pairs
-set GAP_LEFT_X0 [expr {
-    $CORE_OFFSET_X_UM +
-    [lindex $SRAM_X_UM 0] +
-    $SRAM_W_UM
-}]
-
-set GAP_LEFT_X1 [expr {
-    $CORE_OFFSET_X_UM +
-    [lindex $SRAM_X_UM 1]
-}]
-
-set GAP_RIGHT_X0 [expr {
-    $CORE_OFFSET_X_UM +
-    [lindex $SRAM_X_UM 2] +
-    $SRAM_W_UM
-}]
-
-set GAP_RIGHT_X1 [expr {
-    $CORE_OFFSET_X_UM +
-    [lindex $SRAM_X_UM 3]
-}]
-
-# Hard blockages in narrow SRAM channels
-foreach bank {0 1} y $SRAM_Y_UM {
-
-    set row_y0 [expr {$CORE_OFFSET_Y_UM + $y}]
-    set row_y1 [expr {$row_y0 + $SRAM_H_UM}]
-
-    create_placement_blockage \
-        -name FP_GAP_LEFT_$bank \
-        -type hard \
-        -boundary [list \
-            [list $GAP_LEFT_X0 $row_y0] \
-            [list $GAP_LEFT_X1 $row_y1]]
-
-    create_placement_blockage \
-        -name FP_GAP_RIGHT_$bank \
-        -type hard \
-        -boundary [list \
-            [list $GAP_RIGHT_X0 $row_y0] \
-            [list $GAP_RIGHT_X1 $row_y1]]
-}
-
-
-
-
 
 
 
