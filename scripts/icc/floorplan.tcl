@@ -107,10 +107,11 @@ set_app_options \
 # ways to initialize the floorplan
 ##########################################################################################
 
+
 initialize_floorplan \
     -boundary [list \
         [list 0 0] \
-        [list $CORE_WIDTH_UM $CORE_HEIGHT_UM] \   
+        [list $CORE_WIDTH_UM $CORE_HEIGHT_UM] \
     ] \
     -core_offset [list \
         $CORE_OFFSET_X_UM \
