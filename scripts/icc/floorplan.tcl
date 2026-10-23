@@ -634,33 +634,73 @@ create_keepout_margin \
 set SRAM_W_UM 40.176
 set SRAM_H_UM 71.736
 
-# Coordinates relative to the core origin (um)
-set SRAM_X_UM {4.704 45.840 106.032 147.168}
-set SRAM_Y_UM {1.344 78.120}
+# SRAM coordinates (um)
+set SRAM_X_UM {1.104 46.320 106.512 151.728}
+set SRAM_Y_UM {2.268 79.044}
 
 # Orientation of each SRAM column
 set SRAM_ORIENT {MY MY R0 R0}
 
-# Place the eight SRAM macros
+
+# ============================================================
+# PLACEMENT BLOCKAGES
+# ============================================================
+
+# Reserve peripheral regions and narrow channels
+# without blocking the central logic region.
+
+set FP_BLOCKAGES [list \
+    {{0 0} {193.008 1.428}} \
+    {{0 151.620} {193.008 153.048}} \
+]
+
+# Narrow channels between adjacent SRAM macros
+set FP_CHANNELS_X {
+    {41.760 45.840}
+    {147.168 151.248}
+}
+
+# Vertical regions occupied by SRAM rows
+set FP_ROWS_Y {
+    {2.268 74.004}
+    {79.044 150.780}
+}
+
+foreach row $FP_ROWS_Y {
+    foreach channel $FP_CHANNELS_X {
+        lappend FP_BLOCKAGES [list \
+            [list [lindex $channel 0] [lindex $row 0]] \
+            [list [lindex $channel 1] [lindex $row 1]] \
+        ]
+    }
+}
+
+# Create hard placement blockages
+set i 0
+
+foreach box $FP_BLOCKAGES {
+    create_placement_blockage \
+        -name FP_BLOCKAGE_[incr i] \
+        -type hard \
+        -boundary $box
+}
+
+
+# ============================================================
+# PLACE SRAM MACROS
+# ============================================================
+
 foreach bank {0 1} y $SRAM_Y_UM {
 
     foreach lane {0 1 2 3} \
         x $SRAM_X_UM \
         orient $SRAM_ORIENT {
 
-        # Get SRAM instance
-        set macro [get_cells \
-            u_data_sram/u_sram_b${bank}_l${lane}]
-
-        # Convert relative coordinates to absolute coordinates
-        set x_abs [expr {$x}]
-        set y_abs [expr {$y}]
-
-        # Set SRAM location, orientation and fixed status
         set_cell_location \
-            -coordinates [list $x_abs $y_abs] \
+            -coordinates [list $x $y] \
             -orientation $orient \
-            -fixed $macro
+            -fixed \
+            [get_cells u_data_sram/u_sram_b${bank}_l${lane}]
     }
 }
 
