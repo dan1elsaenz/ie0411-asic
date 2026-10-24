@@ -630,15 +630,17 @@ create_keepout_margin \
 # MANUAL SRAM PLACEMENT - 2 BANKS x 4 LANES
 # ============================================================
 
-# Physical dimensions of each SRAM (um)
+# SRAM dimensions (um)
 set SRAM_W_UM 40.176
 set SRAM_H_UM 71.736
 
-# SRAM coordinates (um)
-set SRAM_X_UM {1.104 46.320 106.512 151.728}
+# SRAM positions (um)
+# Left columns remain unchanged.
+# Right columns move 1.512 um to the left.
+set SRAM_X_UM {1.104 46.320 105.000 150.216}
 set SRAM_Y_UM {2.268 79.044}
 
-# Orientation of each SRAM column
+# SRAM orientations
 set SRAM_ORIENT {MY MY R0 R0}
 
 
@@ -646,28 +648,34 @@ set SRAM_ORIENT {MY MY R0 R0}
 # PLACEMENT BLOCKAGES
 # ============================================================
 
-# Reserve peripheral regions and narrow channels
-# without blocking the central logic region.
+# Top and bottom peripheral strips.
+# Updated to match the new core width.
 
 set FP_BLOCKAGES [list \
-    {{0 0} {193.008 1.428}} \
-    {{0 151.620} {193.008 153.048}} \
+    {{0 0} {191.496 1.428}} \
+    {{0 151.620} {191.496 153.048}} \
 ]
 
-# Narrow channels between adjacent SRAM macros
+# Narrow channels between SRAM columns.
+# Maintain a 0.480 um margin from each SRAM edge.
+
 set FP_CHANNELS_X {
     {41.760 45.840}
-    {147.168 151.248}
+    {145.656 149.736}
 }
 
-# Vertical regions occupied by SRAM rows
+# Vertical regions corresponding to SRAM rows.
+
 set FP_ROWS_Y {
     {2.268 74.004}
     {79.044 150.780}
 }
 
+# Add channel blockages for both SRAM rows.
+
 foreach row $FP_ROWS_Y {
     foreach channel $FP_CHANNELS_X {
+
         lappend FP_BLOCKAGES [list \
             [list [lindex $channel 0] [lindex $row 0]] \
             [list [lindex $channel 1] [lindex $row 1]] \
@@ -675,10 +683,12 @@ foreach row $FP_ROWS_Y {
     }
 }
 
-# Create hard placement blockages
+# Create hard placement blockages.
+
 set i 0
 
 foreach box $FP_BLOCKAGES {
+
     create_placement_blockage \
         -name FP_BLOCKAGE_[incr i] \
         -type hard \
@@ -687,7 +697,7 @@ foreach box $FP_BLOCKAGES {
 
 
 # ============================================================
-# PLACE SRAM MACROS
+# FIXED SRAM PLACEMENT
 # ============================================================
 
 foreach bank {0 1} y $SRAM_Y_UM {
@@ -703,8 +713,6 @@ foreach bank {0 1} y $SRAM_Y_UM {
             [get_cells u_data_sram/u_sram_b${bank}_l${lane}]
     }
 }
-
-
 
 
 
