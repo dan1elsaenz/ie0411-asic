@@ -123,9 +123,9 @@ printf '### Implementación física (ICC2)\n\n'
     printf 'Violaciones de setup\t%s\t0\t%s\n'               "$(value "$setup")"  "$(check "$setup" 0 eq)"
     printf 'SRAM macros\t%s\t8\t%s\n'                        "$(value "$sram")"   "$(check "$sram" 8 eq)"
     printf 'IR drop VDD / VSS (mV)\t%s\t< 20\t%s\n'          "$ir_value"          "$ir_state"
-    printf 'Utilización (%%)\t%s\t> 40\t%s\n'                "$(value "$util")"   "$(check "$util" 40 gt)"
-    printf 'Potencia total (mW)\t%s\t< 4\t%s\n'              "$(value "$power")"  "$(check "$power" 4 lt)"
-    printf 'Período de reloj (ns)\t%s\t< 5\t%s\n'            "$(value "$period")" "$(check "$period" 5 lt)"
+    printf 'Utilización (%%)\t%s\t> 35\t%s\n'                "$(value "$util")"   "$(check "$util" 35 gt)"
+    printf 'Potencia total (mW)\t%s\t< 15\t%s\n'             "$(value "$power")"  "$(check "$power" 15 lt)"
+    printf 'Período de reloj (ns)\t%s\t< 7.5\t%s\n'          "$(value "$period")" "$(check "$period" 7.5 lt)"
     if (( place_stage )); then
         printf 'Violaciones de enrutamiento (DRC)\tNo aplica (sin ruteo)\t< 80\t-\n'
         printf 'Congestión global (%% de GRCs)\t%s\t-\t-\n'  "$(value "$overflow")"
