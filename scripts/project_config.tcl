@@ -260,7 +260,7 @@ set SRAM_KEEPOUT_UM 2.0
 #   This may later be changed when exploring performance.
 # -----------------------------------------------------------------------------
 
-set CLOCK_PERIOD_NS      4.5 
+set CLOCK_PERIOD_NS      3.9
 
 
 # -----------------------------------------------------------------------------
