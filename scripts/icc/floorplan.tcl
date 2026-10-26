@@ -110,7 +110,7 @@ set_app_options \
 initialize_floorplan \
     -boundary [list \
         [list 0 0] \
-        [list $DIE_WIDTH_UM $DIE_HEIGHT_UM] \
+        [list $CORE_WIDTH_UM $CORE_HEIGHT_UM] \
     ] \
     -core_offset [list \
         $CORE_OFFSET_X_UM \
@@ -624,58 +624,78 @@ create_keepout_margin \
 #
 ##########################################################################################
 
-# --- Colocación manual: 2 filas x 4 columnas, columna central para la lógica ---
-set first_sram [index_collection $SRAM_MACROS 0]
-set MW [get_attribute $first_sram width]
-set MH [get_attribute $first_sram height]
+# ============================================================
+# MANUAL SRAM PLACEMENT - 2 BANKS x 4 LANES
+# ============================================================
 
-# Origen de las macros: se asume que el core empieza en el offset
-set X0 $CORE_OFFSET_X_UM
-set Y0 $CORE_OFFSET_Y_UM
+# SRAM dimensions (um)
+set SRAM_W_UM 40.176
+set SRAM_H_UM 71.736
 
-set GAP_X   2.0      ;# entre macros del mismo grupo
-set GAP_Y   5.0      ;# canal entre las dos filas
-set LOGIC_W 20.16    ;# columna central de lógica
+# SRAM positions (um)
+set SRAM_X_UM {1.104 46.320 105.000 150.216}
+set SRAM_Y_UM {2.268 79.044}
 
-# Redondea hacia arriba a la grilla y limpia el ruido de punto flotante
-proc snap {v g} {
-    return [format %.3f [expr {ceil($v / $g - 1e-9) * $g}]]
-}
+# SRAM orientations
+set SRAM_ORIENT {MY MY R0 R0}
 
-# X en múltiplos de 0.024 um (site), Y en múltiplos de 0.168 um (fila)
-set xs [list \
-    $X0 \
-    [format %.3f [expr {$X0 + [snap [expr {$MW + $GAP_X}] 0.024]}]] \
-    [format %.3f [expr {$X0 + [snap [expr {2*$MW + $GAP_X + $LOGIC_W}] 0.024]}]] \
-    [format %.3f [expr {$X0 + [snap [expr {3*$MW + 2*$GAP_X + $LOGIC_W}] 0.024]}]] \
+
+# ============================================================
+# PLACEMENT BLOCKAGES
+# ============================================================
+
+# Top and bottom peripheral strips.
+set FP_BLOCKAGES [list \
+    {{0 0} {191.496 1.428}} \
+    {{0 151.620} {191.496 153.048}} \
 ]
 
-set ys [list \
-    $Y0 \
-    [format %.3f [expr {$Y0 + [snap [expr {$MH + $GAP_Y}] 0.168]}]] \
-]
-
-# Orientación: izquierda MY, derecha R0 (como José). Verifícala en la imagen.
-set orients [list MY MY R0 R0]
-
-# Revisión de tamaño: ancho y alto totales del arreglo + keepout por lado
-set arr_w [expr {[lindex $xs 3] + $MW - $X0 + 2*$SRAM_KO_X}]
-set arr_h [expr {[lindex $ys 1] + $MH - $Y0 + 2*$SRAM_KO_Y}]
-puts "INFO: Arreglo SRAM = $arr_w x $arr_h um | Core real = $DIE_WIDTH_UM x $DIE_HEIGHT_UM um"
-if {$arr_w > $DIE_WIDTH_UM || $arr_h > $DIE_HEIGHT_UM} {
-    puts "WARNING: el arreglo de SRAM no cabe en el core, aumenta CORE_WIDTH_UM / CORE_HEIGHT_UM"
+# Narrow channels between SRAM columns (0.480 um margin from each SRAM edge).
+set FP_CHANNELS_X {
+    {41.760 45.840}
+    {145.656 149.736}
 }
 
-foreach bank {0 1} {
-    foreach lane {0 1 2 3} {
-        set c [get_cells -hierarchical "*u_sram_b${bank}_l${lane}"]
-        if {[sizeof_collection $c] != 1} {
-            error "No encontré una única SRAM b${bank}_l${lane}"
-        }
-        set_cell_location $c \
-            -coordinates [list [lindex $xs $lane] [lindex $ys $bank]] \
-            -orientation [lindex $orients $lane] \
-            -fixed
+# Vertical regions corresponding to SRAM rows.
+set FP_ROWS_Y {
+    {2.268 74.004}
+    {79.044 150.780}
+}
+
+# Add channel blockages for both SRAM rows.
+foreach row $FP_ROWS_Y {
+    foreach channel $FP_CHANNELS_X {
+        lappend FP_BLOCKAGES [list \
+            [list [lindex $channel 0] [lindex $row 0]] \
+            [list [lindex $channel 1] [lindex $row 1]] \
+        ]
+    }
+}
+
+# Create hard placement blockages.
+set i 0
+foreach box $FP_BLOCKAGES {
+    create_placement_blockage \
+        -name FP_BLOCKAGE_[incr i] \
+        -type hard \
+        -boundary $box
+}
+
+
+# ============================================================
+# FIXED SRAM PLACEMENT
+# ============================================================
+
+foreach bank {0 1} y $SRAM_Y_UM {
+    foreach lane {0 1 2 3} \
+        x $SRAM_X_UM \
+        orient $SRAM_ORIENT {
+
+        set_cell_location \
+            -coordinates [list $x $y] \
+            -orientation $orient \
+            -fixed \
+            [get_cells u_data_sram/u_sram_b${bank}_l${lane}]
     }
 }
 
