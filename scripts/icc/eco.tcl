@@ -1,4 +1,5 @@
 
+
 ##########################################################################################
 # ECO — DUAL-CORE CORTEX-M0 CMSDK + SAED05
 #
@@ -174,51 +175,54 @@
 ##########################################################################################
 
 
-##########################################################################################
-# CORRIDA 10 — ECO LIMITADO DE SETUP Y HOLD
+################################################################################
+# CORRIDA 11 - ECO INCREMENTAL DE TIMING
 #
-# Objetivo:
-#   - Mejorar un camino critico de setup.
-#   - Reparar hasta 10 endpoints de hold.
-#   - Preservar el floorplan y la red PG.
-#   - Mantener el periodo de reloj de 3.9 ns.
-#
-# Restricciones:
-#   - No modificar macros SRAM.
-#   - No realizar upsizing masivo.
-#   - No insertar buffers en endpoints sin margen de setup.
-#   - No cambiar la topologia de alimentacion.
-#
-##########################################################################################
+# Se conserva integramente la plantilla anterior.
+# NO modifica geometria PG ni las macros SRAM.
+################################################################################
 
-set ECO10_SETUP_CELL \
+set ECO11_SCENARIOS {func_fast func_tt func_slow}
+set ECO11_SETUP_MARGIN 0.15
+set ECO11_BATCH_SIZE 10
+set ECO11_MAX_BATCHES 3
+set ECO11_HOLD_LIB SAEDSHT05_DELL_25_FA
+
+set ECO11_SETUP_CELL \
     {u_cmsdk_mcu_system/u_dual_cortex_m0/u_cortex_m0_1/u_cortexm0/u_top/u_sys/u_core/u_alu/U299}
 
-set ECO10_SETUP_FROM SAEDSHT05_MUX2_X1_FB
-set ECO10_SETUP_TO   SAEDRVT05_MUX2_X1_FB
+set ECO11_SETUP_FROM SAEDSHT05_MUX2_X1_FB
+set ECO11_SETUP_TO SAEDRVT05_MUX2_X1_FB
 
-set ECO10_MAX_HOLD 10
-set ECO10_SETUP_MARGIN 0.15
-set ECO10_HOLD_LIB SAEDSHT05_DELL_25_FA
+if {![info exists REPORTS_DIR] || ![info exists DESIGN_NAME]} {
+    error "ECO11: REPORTS_DIR o DESIGN_NAME no definidos"
+}
 
-set ECO10_SCENARIOS {func_fast func_tt func_slow}
+set eco11_log [open "${REPORTS_DIR}/${DESIGN_NAME}.eco11.rpt" w]
+set eco11_scenarios [get_scenarios $ECO11_SCENARIOS]
 
-set ECO10_LOG \
-    "${REPORTS_DIR}/${DESIGN_NAME}.eco10.rpt"
+if {[sizeof_collection $eco11_scenarios] != 3} {
+    close $eco11_log
+    error "ECO11: escenarios MMMC incompletos"
+}
 
+proc eco11_worst {delay scenarios} {
+    set paths [get_timing_paths \
+        -delay_type $delay \
+        -scenarios $scenarios \
+        -max_paths 1]
 
-##########################################################################################
-# ECO FINALIZATION
-##########################################################################################
+    if {[sizeof_collection $paths] == 0} {
+        return "NA"
+    }
 
-proc eco10_finish {} {
+    return [get_attribute [index_collection $paths 0] slack]
+}
 
-    global NDM_POWER_NET
-    global NDM_GROUND_NET
-    global NDM_POWER_PORT
-    global NDM_GROUND_PORT
-    global NDM_NWELL_BIAS_PORT
-    global NDM_PWELL_BIAS_PORT
+proc eco11_finish {} {
+    global NDM_POWER_NET NDM_GROUND_NET
+    global NDM_POWER_PORT NDM_GROUND_PORT
+    global NDM_NWELL_BIAS_PORT NDM_PWELL_BIAS_PORT
 
     legalize_placement -incremental
 
@@ -230,135 +234,99 @@ proc eco10_finish {} {
         -net $NDM_GROUND_NET \
         [get_pins -hierarchical "*/$NDM_GROUND_PORT"]
 
-    set vbp [get_pins -quiet -hierarchical "*/$NDM_NWELL_BIAS_PORT"]
-    set vbn [get_pins -quiet -hierarchical "*/$NDM_PWELL_BIAS_PORT"]
+    set bp [get_pins -quiet -hierarchical "*/$NDM_NWELL_BIAS_PORT"]
+    set bn [get_pins -quiet -hierarchical "*/$NDM_PWELL_BIAS_PORT"]
 
-    if {[sizeof_collection $vbp] > 0} {
-        connect_pg_net -net $NDM_POWER_NET $vbp
+    if {[sizeof_collection $bp] > 0} {
+        connect_pg_net -net $NDM_POWER_NET $bp
     }
 
-    if {[sizeof_collection $vbn] > 0} {
-        connect_pg_net -net $NDM_GROUND_NET $vbn
+    if {[sizeof_collection $bn] > 0} {
+        connect_pg_net -net $NDM_GROUND_NET $bn
     }
 
     route_eco
     update_timing
 }
 
-
-##########################################################################################
-# INITIAL VALIDATION
-##########################################################################################
-
-if {![info exists REPORTS_DIR]} {
-    error "ECO10: REPORTS_DIR no esta definido"
-}
-
-if {![info exists DESIGN_NAME]} {
-    error "ECO10: DESIGN_NAME no esta definido"
-}
-
-set eco10_scenarios [get_scenarios $ECO10_SCENARIOS]
-
-if {[sizeof_collection $eco10_scenarios] != 3} {
-    error "ECO10: no estan disponibles los tres escenarios requeridos"
-}
-
-set eco10_f [open $ECO10_LOG w]
-
-puts $eco10_f "ECO10: inicio"
-puts $eco10_f "Periodo objetivo: 3.9 ns"
-puts $eco10_f "Maximo endpoints hold: $ECO10_MAX_HOLD"
+################################################################################
+# SETUP ECO
+#
+# Unica sustitucion de setup ya ejecutada en corrida 10.
+# Solo se aplica si la instancia y su referencia original coinciden.
+################################################################################
 
 update_timing
 
+puts $eco11_log \
+    "ANTES setup=[eco11_worst max $eco11_scenarios] hold=[eco11_worst min $eco11_scenarios]"
 
-##########################################################################################
-# SETUP ECO — ONE TARGETED CELL
-##########################################################################################
+set c [get_cells -quiet $ECO11_SETUP_CELL]
+set lib [get_lib_cells -quiet */$ECO11_SETUP_TO]
 
-set setup_cell [get_cells -quiet $ECO10_SETUP_CELL]
-set setup_lib [get_lib_cells -quiet */$ECO10_SETUP_TO]
+if {[sizeof_collection $c] == 1 && [sizeof_collection $lib] > 0} {
 
-if {
-    [sizeof_collection $setup_cell] == 1 &&
-    [sizeof_collection $setup_lib] > 0
-} {
+    if {[get_attribute $c ref_name] eq $ECO11_SETUP_FROM} {
 
-    set old_ref [get_attribute $setup_cell ref_name]
+        size_cell $c [index_collection $lib 0]
+        eco11_finish
 
-    if {$old_ref eq $ECO10_SETUP_FROM} {
-
-        puts $eco10_f "SETUP: sustitucion candidata"
-        puts $eco10_f "Instancia: $ECO10_SETUP_CELL"
-        puts $eco10_f "Original: $old_ref"
-        puts $eco10_f "Nueva: $ECO10_SETUP_TO"
-
-        if {[catch {
-            size_cell \
-                $setup_cell \
-                [index_collection $setup_lib 0]
-
-            eco10_finish
-        } eco10_err]} {
-
-            puts $eco10_f "ERROR SETUP: $eco10_err"
-            close $eco10_f
-            error "ECO10: fallo la modificacion de setup: $eco10_err"
-        }
-
-        puts $eco10_f "SETUP: modificacion aplicada"
+        puts $eco11_log \
+            "SETUP: reemplazo aplicado $ECO11_SETUP_CELL"
 
     } else {
-
-        puts $eco10_f \
-            "SETUP omitido: referencia actual $old_ref"
-
+        puts $eco11_log "SETUP: omitido, referencia diferente"
     }
 
 } else {
-
-    puts $eco10_f \
-        "SETUP omitido: instancia o celda RVT no disponible"
-
+    puts $eco11_log \
+        "SETUP: omitido, instancia o libreria no disponible"
 }
 
+################################################################################
+# HOLD ECO
+#
+# Tres lotes de hasta diez endpoints.
+# Recalcula timing despues de cada lote.
+# No repite endpoints ya modificados.
+################################################################################
 
-##########################################################################################
-# HOLD ECO — SELECT UP TO 10 STANDARD-CELL ENDPOINTS
-##########################################################################################
+set delay_lib [get_lib_cells -quiet */$ECO11_HOLD_LIB]
+set used [dict create]
 
-update_timing
+if {[sizeof_collection $delay_lib] == 0} {
+    close $eco11_log
+    error "ECO11: celda de retardo $ECO11_HOLD_LIB no disponible"
+}
 
-set hold_lib [get_lib_cells -quiet */$ECO10_HOLD_LIB]
-set hold_targets [list]
+for {set batch 1} {$batch <= $ECO11_MAX_BATCHES} {incr batch} {
 
-if {[sizeof_collection $hold_lib] > 0} {
+    update_timing
 
-    set hold_paths [get_timing_paths \
+    set targets [list]
+
+    set paths [get_timing_paths \
         -delay_type min \
-        -scenarios $eco10_scenarios \
+        -scenarios $eco11_scenarios \
         -slack_lesser_than 0 \
-        -max_paths 500 \
+        -max_paths 1000 \
         -nworst 1]
 
-    foreach_in_collection path $hold_paths {
+    foreach_in_collection p $paths {
 
-        set ep [get_attribute $path endpoint]
+        set ep [get_attribute $p endpoint]
 
         if {[get_attribute $ep object_class] ne "pin"} {
             continue
         }
 
-        set ep_name [get_object_name $ep]
+        set name [get_object_name $ep]
 
-        # Solo entradas D de registros.
-        if {![string match "*/D" $ep_name]} {
+        if {![string match "*/D" $name]} {
             continue
         }
 
-        # Evitar endpoints duplicados.
-        if {[lsearch -exact $hold_targets $ep_name] >= 0} {
+        if {[dict exists $used $name]} {
             continue
         }
 
@@ -368,108 +336,66 @@ if {[sizeof_collection $hold_lib] > 0} {
             continue
         }
 
-        # No modificar macros.
         if {[get_attribute $owner is_hard_macro] eq "true"} {
             continue
         }
 
-        # Verificar margen de setup.
-        set setup_paths [get_timing_paths \
+        set sp [get_timing_paths \
             -delay_type max \
-            -scenarios $eco10_scenarios \
+            -scenarios $eco11_scenarios \
             -to $ep \
             -max_paths 1]
 
-        if {[sizeof_collection $setup_paths] == 0} {
+        if {[sizeof_collection $sp] == 0} {
             continue
         }
 
-        set setup_slack \
-            [get_attribute [index_collection $setup_paths 0] slack]
+        set margin \
+            [get_attribute [index_collection $sp 0] slack]
 
-        if {$setup_slack < $ECO10_SETUP_MARGIN} {
+        if {$margin eq "" || $margin < $ECO11_SETUP_MARGIN} {
             continue
         }
 
-        lappend hold_targets $ep_name
+        lappend targets $name
+        dict set used $name 1
 
-        puts $eco10_f \
-            "HOLD candidato: $ep_name setup_slack=$setup_slack"
+        puts $eco11_log \
+            "Lote $batch candidato: $name setup=$margin"
 
-        if {[llength $hold_targets] >= $ECO10_MAX_HOLD} {
+        if {[llength $targets] >= $ECO11_BATCH_SIZE} {
             break
         }
     }
 
-    puts $eco10_f \
-        "HOLD: [llength $hold_targets] endpoints seleccionados"
+    puts $eco11_log \
+        "Lote $batch: [llength $targets] endpoints"
 
-    if {[llength $hold_targets] > 0} {
-
-        if {[catch {
-
-            insert_buffer \
-                [get_pins $hold_targets] \
-                -lib_cell [index_collection $hold_lib 0]
-
-            eco10_finish
-
-        } eco10_err]} {
-
-            puts $eco10_f "ERROR HOLD: $eco10_err"
-            close $eco10_f
-            error "ECO10: fallo la reparacion de hold: $eco10_err"
-        }
-
-        puts $eco10_f \
-            "HOLD: insercion y routing incremental completados"
-
-    } else {
-
-        puts $eco10_f \
-            "HOLD: no se encontraron endpoints elegibles"
-
+    if {[llength $targets] == 0} {
+        break
     }
 
-} else {
+    insert_buffer \
+        [get_pins $targets] \
+        -lib_cell [index_collection $delay_lib 0]
 
-    puts $eco10_f \
-        "HOLD omitido: celda $ECO10_HOLD_LIB no disponible"
+    eco11_finish
 
+    puts $eco11_log \
+        "Lote $batch: setup=[eco11_worst max $eco11_scenarios] hold=[eco11_worst min $eco11_scenarios]"
+
+    flush $eco11_log
 }
 
+################################################################################
+# FINAL SUMMARY
+################################################################################
 
-##########################################################################################
-# FINAL TIMING SUMMARY
-##########################################################################################
+puts $eco11_log \
+    "FINAL setup=[eco11_worst max $eco11_scenarios] hold=[eco11_worst min $eco11_scenarios]"
 
-update_timing
+puts $eco11_log \
+    "PG: sin cambios fisicos. La reparacion IR requiere editar powerplan.tcl por separado."
 
-set final_setup [get_timing_paths \
-    -delay_type max \
-    -scenarios $eco10_scenarios \
-    -max_paths 1]
-
-set final_hold [get_timing_paths \
-    -delay_type min \
-    -scenarios $eco10_scenarios \
-    -max_paths 1]
-
-if {[sizeof_collection $final_setup] > 0} {
-
-    puts $eco10_f \
-        "Peor slack setup: [get_attribute [index_collection $final_setup 0] slack]"
-
-}
-
-if {[sizeof_collection $final_hold] > 0} {
-
-    puts $eco10_f \
-        "Peor slack hold: [get_attribute [index_collection $final_hold 0] slack]"
-
-}
-
-puts $eco10_f "ECO10: fin"
-
-close $eco10_f
+close $eco11_log
 
