@@ -629,12 +629,12 @@ set SRAM_Y_UM   {2.520 86.856}
 set SRAM_ORIENT {MY MY R0 R0}
 
 set FP_BLOCKAGES [list \
-    {{0 0.168} {185.040 1.680}} \
-    {{0 159.432} {185.040 160.944}} \
+    {{0 0.168} {189.840 1.680}} \
+    {{0 156.072} {189.840 157.584}} \
 ]
 
-foreach {ylo yhi} {1.680 75.096 86.016 159.432} {
-    foreach {xlo xhi} {0 1.536 42.672 45.720 138.840 141.888 183.504 185.040} {
+foreach {ylo yhi} {1.680 75.096 82.656 156.072} {
+    foreach {xlo xhi} {0 1.536 42.672 45.720 143.640 146.688 188.304 189.840} {
         lappend FP_BLOCKAGES [list [list $xlo $ylo] [list $xhi $yhi]]
     }
 }
@@ -656,7 +656,7 @@ foreach bank {0 1} y $SRAM_Y_UM {
             [get_cells u_data_sram/u_sram_b${bank}_l${lane}]
     }
 }
-set_fixed_objects [get_cells -hierarchical -filter "ref_name == $SRAM_MACRO_REF"]
+
 ##########################################################################################
 # INITIAL FLOORPLAN PLACEMENT
 #
