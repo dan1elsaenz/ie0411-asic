@@ -260,7 +260,7 @@ set SRAM_KEEPOUT_UM 2.0
 #   This may later be changed when exploring performance.
 # -----------------------------------------------------------------------------
 
-set CLOCK_PERIOD_NS      3.87
+set CLOCK_PERIOD_NS      3.868
 
 
 # -----------------------------------------------------------------------------
@@ -348,8 +348,8 @@ set OUTPUT_LOAD_PF       0.05
 # These define the intended width and height of the placement core.
 # -----------------------------------------------------------------------------
 
-set CORE_WIDTH_UM   189.840
-set CORE_HEIGHT_UM  157.752
+set CORE_WIDTH_UM   190.008
+set CORE_HEIGHT_UM  152.880
 
 
 # -----------------------------------------------------------------------------
