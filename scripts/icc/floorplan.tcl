@@ -656,32 +656,6 @@ set FP_BLOCKAGES [list \
     {{0 151.620} {191.496 153.048}} \
 ]
 
-# Narrow channels between SRAM columns.
-# Maintain a 0.480 um margin from each SRAM edge.
-
-set FP_CHANNELS_X {
-    {41.760 45.840}
-    {145.656 149.736}
-}
-
-# Vertical regions corresponding to SRAM rows.
-
-set FP_ROWS_Y {
-    {2.268 74.004}
-    {79.044 150.780}
-}
-
-# Add channel blockages for both SRAM rows.
-
-foreach row $FP_ROWS_Y {
-    foreach channel $FP_CHANNELS_X {
-
-        lappend FP_BLOCKAGES [list \
-            [list [lindex $channel 0] [lindex $row 0]] \
-            [list [lindex $channel 1] [lindex $row 1]] \
-        ]
-    }
-}
 
 # Create hard placement blockages.
 
