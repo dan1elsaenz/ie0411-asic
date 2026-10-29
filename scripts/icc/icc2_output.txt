@@ -1,0 +1,46 @@
+ 
+                              IC Compiler II (TM)
+
+          Version W-2024.09-SP2-T-20250514 for linux64 - May 14, 2025
+                           Base Build Date: 11/5/2024
+
+                    Copyright (c) 1988 - 2025 Synopsys, Inc.
+   This software and the associated documentation are proprietary to Synopsys,
+ Inc. This software may only be used in accordance with the terms and conditions
+ of a written license agreement with Synopsys, Inc. All other use, reproduction,
+   or distribution of this software is strictly prohibited.  Licensed Products
+     communicate with Synopsys servers for the purpose of providing software
+    updates, detecting software piracy and verifying that customers are using
+    Licensed Products in conformity with the applicable License Key for such
+  Licensed Products. Synopsys will use information gathered in connection with
+    this process to deliver software updates and pursue software pirates and
+                                   infringers.
+
+ Inclusivity & Diversity - Visit SolvNetPlus to read the "Synopsys Statement on
+            Inclusivity and Diversity" (Refer to article 000036315 at
+                        https://solvnetplus.synopsys.com)
+
+Information: Term was not able to be set up using xterm-ghostty . Using "xterm" by default instead. (CLE-10)
+icc2_shell> pwd
+/home/bjimenezc/ie0411/proyecto/scripts/icc
+icc2_shell> cd ..
+icc2_shell> ls
+.  ..  common_setup.tcl  dc  icc  project_config.tcl
+icc2_shell> cd ..
+icc2_shell> ls
+.     .githooks   .gitmessage  README.md     ci          rtl
+..    .github     Avances      WORK          images      scripts
+.git  .gitignore  LICENSE      bootstrap.sh  install.sh
+icc2_shell> cd WORK/
+icc2_shell> open_lib cmsdk_mcu_system_sram_top_lib/
+Information: Loading library file '/home/bjimenezc/ie0411/proyecto/WORK/cmsdk_mcu_system_sram_top_lib/' (FILE-007)
+Information: Loading library file '/share/synopsys/libs/SAED05_EDK/SAED05nm_EDK_STD_RVT/ndm/saed05rvt_base_frame_timing_ccs.ndm' (FILE-007)
+Information: Loading library file '/share/synopsys/libs/SAED05_EDK/SAED05nm_EDK_STD_HVT/ndm/saed05hvt_base_frame_timing_ccs.ndm' (FILE-007)
+Information: Loading library file '/share/synopsys/libs/SAED05_EDK/SAED05nm_EDK_STD_SHT/ndm/saed05sht_base_frame_timing_ccs.ndm' (FILE-007)
+Information: Loading library file '/share/synopsys/libs/SAED05_EDK/SAED05nm_EDK_MEMIP/ndm/saed05memip_frame_timing_ccs.ndm' (FILE-007)
+{cmsdk_mcu_system_sram_top_lib}
+icc2_shell> open_block cmsdk_mcu_system_sram_top_7_post_eco
+Information: User units loaded from library 'saed05rvt_base_frame_timing_ccs' (LNK-040)
+Opening block 'cmsdk_mcu_system_sram_top_lib:cmsdk_mcu_system_sram_top_7_post_eco.design' in edit mode
+{cmsdk_mcu_system_sram_top_lib:cmsdk_mcu_system_sram_top_7_post_eco.design}
+icc2_shell> 
