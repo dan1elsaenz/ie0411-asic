@@ -1,5 +1,3 @@
-
-
 ##########################################################################################
 # ECO — DUAL-CORE CORTEX-M0 CMSDK + SAED05
 #
@@ -175,384 +173,254 @@
 ##########################################################################################
 
 
-
-################################################################################
-# CORRIDA 12 - ECO INCREMENTAL DE SETUP Y HOLD
+##########################################################################################
+# ECO DE SETUP
 #
-# Objetivos:
-#   - Conservar la optimizacion localizada de setup.
-#   - Reparar hasta 30 endpoints de hold en tres lotes.
-#   - Actualizar timing despues de cada lote.
-#   - Detener nuevos lotes si setup empeora mas de 1 ps.
-#   - No modificar macros SRAM ni geometria PG.
-################################################################################
+# Evidencia: después de route_opt quedan 2 rutas reg2out en func_slow con
+# slack -0.00 (ex_ctl_reg_0_ -> flash_hsel). La ruta está dominada por
+# celdas: 68 SHT (super-high-Vt) y 12 HVT de 82.
+#
+# Pasada 1: las celdas SHT/HVT de las rutas con slack < ECO_SETUP_TARGET_NS
+# pasan a su equivalente RVT, el Vt más rápido (mismo footprint). Se repite
+# hasta ECO_SETUP_VT_ITERS veces, porque al acelerar la peor ruta de un
+# endpoint queda expuesta la siguiente (a 3.9 ns, la in2out a flash_hsel quedó
+# en -0.0009 con 18 celdas SHT/HVT tras una sola pasada). Pasada 2: las
+# celdas X1 con fanout >= ECO_SETUP_FANOUT pasan a X2. Va antes del ECO de
+# hold para que este corrija cualquier camino corto que se acelere.
+##########################################################################################
 
-set ECO12_SCENARIOS {func_fast func_tt func_slow}
+set ECO_SETUP_SCENARIOS {func_slow func_tt func_fast}
+set ECO_SETUP_TARGET_NS 0.01
+set ECO_SETUP_FANOUT    8
+set ECO_SETUP_VT_ITERS  4
+set ECO_SETUP_NWORST    5
+set ECO_SETUP_RPT       ${REPORTS_DIR}/${DESIGN_NAME}.eco_setup.rpt
 
-set ECO12_SETUP_MARGIN 0.15
-set ECO12_SETUP_TOLERANCE 0.001
-
-set ECO12_BATCH_SIZE 10
-set ECO12_MAX_BATCHES 3
-
-set ECO12_HOLD_LIB SAEDSHT05_DELL_25_FA
-
-set ECO12_SETUP_CELL \
-    {u_cmsdk_mcu_system/u_dual_cortex_m0/u_cortex_m0_1/u_cortexm0/u_top/u_sys/u_core/u_alu/U299}
-
-set ECO12_SETUP_FROM SAEDSHT05_MUX2_X1_FB
-set ECO12_SETUP_TO SAEDRVT05_MUX2_X1_FB
-
-
-################################################################################
-# VALIDACION INICIAL
-################################################################################
-
-if {![info exists REPORTS_DIR] || ![info exists DESIGN_NAME]} {
-    error "ECO12: REPORTS_DIR o DESIGN_NAME no definidos"
-}
-
-file mkdir $REPORTS_DIR
-
-set eco12_log \
-    [open "${REPORTS_DIR}/${DESIGN_NAME}.eco12.rpt" w]
-
-set eco12_scenarios [get_scenarios $ECO12_SCENARIOS]
-
-if {[sizeof_collection $eco12_scenarios] != 3} {
-    close $eco12_log
-    error "ECO12: escenarios MMMC incompletos"
-}
-
-
-################################################################################
-# FUNCION PARA CONSULTAR EL PEOR SLACK
-################################################################################
-
-proc eco12_worst {delay scenarios} {
-
-    set paths [get_timing_paths \
-        -delay_type $delay \
-        -scenarios $scenarios \
-        -max_paths 1]
-
-    if {[sizeof_collection $paths] == 0} {
-        return "NA"
-    }
-
-    return [get_attribute \
-        [index_collection $paths 0] slack]
-}
-
-
-################################################################################
-# FINALIZACION INCREMENTAL
-################################################################################
-
-proc eco12_finish {} {
-
-    global NDM_POWER_NET
-    global NDM_GROUND_NET
-    global NDM_POWER_PORT
-    global NDM_GROUND_PORT
-    global NDM_NWELL_BIAS_PORT
-    global NDM_PWELL_BIAS_PORT
+# Legaliza, reconecta PG y rutea las celdas nuevas
+proc eco_finish {} {
+    global NDM_POWER_NET NDM_GROUND_NET NDM_POWER_PORT NDM_GROUND_PORT
+    global NDM_NWELL_BIAS_PORT NDM_PWELL_BIAS_PORT
 
     legalize_placement -incremental
 
-    connect_pg_net \
-        -net $NDM_POWER_NET \
-        [get_pins -hierarchical "*/$NDM_POWER_PORT"]
-
-    connect_pg_net \
-        -net $NDM_GROUND_NET \
-        [get_pins -hierarchical "*/$NDM_GROUND_PORT"]
-
-    set bp [get_pins -quiet -hierarchical \
-        "*/$NDM_NWELL_BIAS_PORT"]
-
-    set bn [get_pins -quiet -hierarchical \
-        "*/$NDM_PWELL_BIAS_PORT"]
-
-    if {[sizeof_collection $bp] > 0} {
-        connect_pg_net -net $NDM_POWER_NET $bp
-    }
-
-    if {[sizeof_collection $bn] > 0} {
-        connect_pg_net -net $NDM_GROUND_NET $bn
-    }
+    connect_pg_net -net $NDM_POWER_NET  [get_pins -hierarchical "*/$NDM_POWER_PORT"]
+    connect_pg_net -net $NDM_GROUND_NET [get_pins -hierarchical "*/$NDM_GROUND_PORT"]
+    set vbp [get_pins -quiet -hierarchical "*/$NDM_NWELL_BIAS_PORT"]
+    set vbn [get_pins -quiet -hierarchical "*/$NDM_PWELL_BIAS_PORT"]
+    if {[sizeof_collection $vbp] > 0} { connect_pg_net -net $NDM_POWER_NET  $vbp }
+    if {[sizeof_collection $vbn] > 0} { connect_pg_net -net $NDM_GROUND_NET $vbn }
 
     route_eco
-
-    update_timing
 }
 
-
-################################################################################
-# ESTADO INICIAL
-################################################################################
-
-update_timing
-
-set eco12_initial_setup \
-    [eco12_worst max $eco12_scenarios]
-
-set eco12_initial_hold \
-    [eco12_worst min $eco12_scenarios]
-
-puts $eco12_log "ECO12: inicio"
-
-puts $eco12_log \
-    "INICIAL setup=$eco12_initial_setup hold=$eco12_initial_hold"
-
-
-################################################################################
-# SETUP ECO
-#
-# Mantener la sustitucion localizada de la corrida anterior.
-################################################################################
-
-set setup_cell [get_cells -quiet $ECO12_SETUP_CELL]
-
-set setup_lib \
-    [get_lib_cells -quiet */$ECO12_SETUP_TO]
-
-if {
-    [sizeof_collection $setup_cell] == 1 &&
-    [sizeof_collection $setup_lib] > 0
-} {
-
-    set old_ref [get_attribute $setup_cell ref_name]
-
-    if {$old_ref eq $ECO12_SETUP_FROM} {
-
-        size_cell \
-            $setup_cell \
-            [index_collection $setup_lib 0]
-
-        eco12_finish
-
-        puts $eco12_log \
-            "SETUP: sustitucion aplicada $ECO12_SETUP_CELL"
-
-    } else {
-
-        puts $eco12_log \
-            "SETUP: omitido, referencia actual $old_ref"
-    }
-
-} else {
-
-    puts $eco12_log \
-        "SETUP: omitido, instancia o libreria no disponible"
-}
-
-
-################################################################################
-# REFERENCIA DE SETUP DESPUES DE LA SUSTITUCION
-#
-# Los lotes de hold se comparan contra esta referencia.
-################################################################################
-
-update_timing
-
-set eco12_setup_reference \
-    [eco12_worst max $eco12_scenarios]
-
-puts $eco12_log \
-    "SETUP referencia=$eco12_setup_reference"
-
-
-################################################################################
-# HOLD ECO
-#
-# Hasta tres lotes de diez endpoints.
-# No repetir endpoints.
-# Verificar margen de setup antes de seleccionar.
-# Detener lotes posteriores si setup empeora mas de 1 ps.
-################################################################################
-
-set delay_lib \
-    [get_lib_cells -quiet */$ECO12_HOLD_LIB]
-
-if {[sizeof_collection $delay_lib] == 0} {
-    close $eco12_log
-    error "ECO12: celda de retardo no disponible"
-}
-
-set eco12_used [dict create]
-
-for {set batch 1} \
-    {$batch <= $ECO12_MAX_BATCHES} \
-    {incr batch} {
-
-    update_timing
-
-    set current_setup \
-        [eco12_worst max $eco12_scenarios]
-
-    # Detener si un lote anterior degrado demasiado setup.
-    if {
-        $current_setup ne "NA" &&
-        $eco12_setup_reference ne "NA"
-    } {
-
-        set degradation [expr {
-            double($eco12_setup_reference) -
-            double($current_setup)
-        }]
-
-        if {$degradation > $ECO12_SETUP_TOLERANCE} {
-
-            puts $eco12_log \
-                "STOP: degradacion de setup antes del lote $batch"
-
-            break
+# Celdas en las salidas de los puntos de las rutas de setup críticas
+proc eco_setup_cells {scenarios target} {
+    global ECO_SETUP_NWORST
+    set cells [dict create]
+    foreach_in_collection path [get_timing_paths \
+        -delay_type max \
+        -scenarios [get_scenarios $scenarios] \
+        -slack_lesser_than $target \
+        -max_paths 500 \
+        -nworst $ECO_SETUP_NWORST] {
+        foreach_in_collection pt [get_attribute $path points] {
+            set obj [get_attribute $pt object]
+            if {[get_attribute $obj object_class] ne "pin"} continue
+            if {[get_attribute $obj direction] ne "out"} continue
+            dict set cells [get_object_name [get_cells -of_objects $obj]] [get_object_name $obj]
         }
     }
+    return $cells
+}
 
-    set targets [list]
+proc eco_worst_setup {scenarios} {
+    set path [get_timing_paths -delay_type max -scenarios [get_scenarios $scenarios] -max_paths 1]
+    return [get_attribute $path slack]
+}
 
-    set paths [get_timing_paths \
+set eco_rpt [open $ECO_SETUP_RPT w]
+set eco_changed 0
+
+if {[catch {
+    update_timing
+    puts $eco_rpt "Peor slack de setup antes: [eco_worst_setup $ECO_SETUP_SCENARIOS]"
+
+    set vt_done 0
+    foreach pass [concat [lrepeat $ECO_SETUP_VT_ITERS vt] size] {
+        if {$pass eq "vt" && $vt_done} continue
+        set cells [eco_setup_cells $ECO_SETUP_SCENARIOS $ECO_SETUP_TARGET_NS]
+        puts $eco_rpt "Pasada $pass: [dict size $cells] celdas en rutas con slack < $ECO_SETUP_TARGET_NS"
+        if {[dict size $cells] == 0} break
+
+        set n 0
+        dict for {cell out_pin} $cells {
+            set ref [get_attribute [get_cells $cell] ref_name]
+            set new ""
+            if {$pass eq "vt"} {
+                if {[regexp {^SAED(SHT|HVT)05_(.*)$} $ref -> vt rest]} {
+                    set new SAEDRVT05_$rest
+                }
+            } elseif {[string match *_X1_* $ref]} {
+                set fanout [sizeof_collection [get_flat_pins -quiet \
+                    -of_objects [get_flat_nets -of_objects [get_pins $out_pin]] \
+                    -filter "direction == in"]]
+                if {$fanout >= $ECO_SETUP_FANOUT} {
+                    regsub {_X1_} $ref {_X2_} new
+                }
+            }
+            if {$new eq ""} continue
+
+            if {[sizeof_collection [get_lib_cells -quiet */$new]] == 0} {
+                puts $eco_rpt "  omitido  $ref -> $new no existe  $cell"
+            } elseif {[catch {size_cell [get_cells $cell] [index_collection [get_lib_cells */$new] 0]} err]} {
+                puts $eco_rpt "  omitido  $ref -> $new ($err)  $cell"
+            } else {
+                puts $eco_rpt "  cambiado $ref -> $new  $cell"
+                incr n
+            }
+        }
+
+        # Sin cambios de Vt, otra pasada vería las mismas rutas
+        if {$pass eq "vt" && $n == 0} { set vt_done 1 }
+
+        if {$n > 0} {
+            incr eco_changed $n
+            eco_finish
+            update_timing
+        }
+        puts $eco_rpt "Peor slack de setup después de $pass: [eco_worst_setup $ECO_SETUP_SCENARIOS]"
+    }
+
+    puts $eco_rpt "Celdas cambiadas: $eco_changed"
+} eco_msg]} {
+    puts $eco_rpt "ERROR: $eco_msg"
+    puts "CI_WARNING: ECO de setup falló: $eco_msg"
+}
+
+close $eco_rpt
+
+
+##########################################################################################
+# ECO DE HOLD
+#
+# Evidencia: después de route_opt quedan violaciones de hold pequeñas
+# (<= 0.03 ns) en func_fast y func_tt, sobre todo registros con habilitación
+# de carga cuya salida vuelve a su propia D por un MUX2.
+#
+# Por cada pin D o puerto de salida que viola hold y tiene margen de setup
+# suficiente, se inserta una celda de retardo antes del endpoint; luego se
+# legaliza, se reconecta PG y se rutea en modo ECO. Se repite una pasada por
+# celda de ECO_HOLD_CELLS para lo que siga violando (a 3.9 ns, con el ECO de
+# setup iterativo, quedaban 2 reg2out y 1 pin interno tras dos pasadas).
+##########################################################################################
+
+set ECO_HOLD_SCENARIOS  {func_fast func_tt func_slow}
+set ECO_SETUP_MARGIN_NS 0.15
+set ECO_HOLD_CELLS      {SAEDSHT05_DELL_25_FA SAEDHVT05_BUF_X1_FA SAEDHVT05_BUF_X1_FA}
+set ECO_HOLD_RPT        ${REPORTS_DIR}/${DESIGN_NAME}.eco_hold.rpt
+
+# Puerto o pin con ese nombre (los puertos no llevan jerarquía)
+proc eco_endpoint {name} {
+    set port [get_ports -quiet $name]
+    if {[sizeof_collection $port] > 0} { return $port }
+    return [get_pins $name]
+}
+
+# Pines y puertos de salida con violación de hold, con su peor slack
+proc eco_hold_endpoints {scenarios} {
+    set worst [dict create]
+    foreach_in_collection path [get_timing_paths \
         -delay_type min \
-        -scenarios $eco12_scenarios \
+        -scenarios [get_scenarios $scenarios] \
         -slack_lesser_than 0 \
-        -max_paths 1000 \
-        -nworst 1]
-
-    foreach_in_collection p $paths {
-
-        set ep [get_attribute $p endpoint]
-
-        if {[get_attribute $ep object_class] ne "pin"} {
+        -max_paths 2000 \
+        -nworst 1] {
+        set ep [get_attribute $path endpoint]
+        set class [get_attribute $ep object_class]
+        if {$class eq "port"} {
+            if {[get_attribute $ep direction] ne "out"} continue
+        } elseif {$class ne "pin"} {
             continue
         }
-
-        set name [get_object_name $ep]
-
-        # Solo entradas D de registros.
-        if {![string match "*/D" $name]} {
-            continue
-        }
-
-        # No repetir endpoints.
-        if {[dict exists $eco12_used $name]} {
-            continue
-        }
-
-        set owner [get_cells -of_objects $ep]
-
-        if {[sizeof_collection $owner] != 1} {
-            continue
-        }
-
-        # No intervenir macros SRAM.
-        if {[get_attribute $owner is_hard_macro] eq "true"} {
-            continue
-        }
-
-        # Consultar margen de setup del endpoint.
-        set sp [get_timing_paths \
-            -delay_type max \
-            -scenarios $eco12_scenarios \
-            -to $ep \
-            -max_paths 1]
-
-        if {[sizeof_collection $sp] == 0} {
-            continue
-        }
-
-        set margin \
-            [get_attribute [index_collection $sp 0] slack]
-
-        if {$margin eq "" ||
-            ![string is double -strict $margin]} {
-            continue
-        }
-
-        if {$margin < $ECO12_SETUP_MARGIN} {
-            continue
-        }
-
-        lappend targets $name
-
-        dict set eco12_used $name 1
-
-        puts $eco12_log \
-            "LOTE $batch candidato=$name setup=$margin"
-
-        if {[llength $targets] >= $ECO12_BATCH_SIZE} {
-            break
+        set name  [get_object_name $ep]
+        set slack [get_attribute $path slack]
+        if {![dict exists $worst $name] || $slack < [dict get $worst $name]} {
+            dict set worst $name $slack
         }
     }
-
-    puts $eco12_log \
-        "LOTE $batch endpoints=[llength $targets]"
-
-    if {[llength $targets] == 0} {
-        break
-    }
-
-    # Insertar retardo en los endpoints seleccionados.
-    insert_buffer \
-        [get_pins $targets] \
-        -lib_cell [index_collection $delay_lib 0]
-
-    # Legalizacion y routing incremental.
-    eco12_finish
-
-    set after_setup \
-        [eco12_worst max $eco12_scenarios]
-
-    set after_hold \
-        [eco12_worst min $eco12_scenarios]
-
-    puts $eco12_log \
-        "LOTE $batch setup=$after_setup hold=$after_hold"
-
-    flush $eco12_log
-
-    # Comprobar inmediatamente el efecto del lote.
-    if {
-        $after_setup ne "NA" &&
-        $eco12_setup_reference ne "NA"
-    } {
-
-        set degradation [expr {
-            double($eco12_setup_reference) -
-            double($after_setup)
-        }]
-
-        if {$degradation > $ECO12_SETUP_TOLERANCE} {
-
-            puts $eco12_log \
-                "STOP: setup empeoro mas de 1 ps tras lote $batch"
-
-            break
-        }
-    }
+    return $worst
 }
 
+proc eco_setup_slack {pin_name scenarios} {
+    set slack ""
+    foreach_in_collection path [get_timing_paths \
+        -delay_type max \
+        -scenarios [get_scenarios $scenarios] \
+        -to [eco_endpoint $pin_name] \
+        -max_paths 1] {
+        set s [get_attribute $path slack]
+        if {$slack eq "" || $s < $slack} { set slack $s }
+    }
+    return $slack
+}
 
-################################################################################
-# RESUMEN FINAL
-################################################################################
+set eco_rpt [open $ECO_HOLD_RPT w]
+set eco_total 0
 
-update_timing
+if {[catch {
+    foreach lib_cell_name $ECO_HOLD_CELLS {
 
-set eco12_final_setup \
-    [eco12_worst max $eco12_scenarios]
+        update_timing
+        set endpoints [eco_hold_endpoints $ECO_HOLD_SCENARIOS]
+        set lib_cell [index_collection [get_lib_cells */$lib_cell_name] 0]
 
-set eco12_final_hold \
-    [eco12_worst min $eco12_scenarios]
+        puts $eco_rpt "Pasada con $lib_cell_name: [dict size $endpoints] pines con violación de hold"
 
-puts $eco12_log \
-    "FINAL setup=$eco12_final_setup hold=$eco12_final_hold"
+        set pins  {}
+        set ports {}
+        dict for {pin hold_slack} $endpoints {
+            set ep [eco_endpoint $pin]
+            set is_port [expr {[get_attribute $ep object_class] eq "port"}]
+            set setup_slack [eco_setup_slack $pin $ECO_HOLD_SCENARIOS]
+            if {!$is_port && [get_attribute [get_cells -of_objects $ep] is_hard_macro] eq "true"} {
+                set action "omitido (macro)"
+            } elseif {$setup_slack ne "" && $setup_slack < $ECO_SETUP_MARGIN_NS} {
+                set action "omitido (setup)"
+            } elseif {$is_port} {
+                set action "buffer"
+                lappend ports $pin
+            } else {
+                set action "buffer"
+                lappend pins $pin
+            }
+            puts $eco_rpt [format "  %-8s hold %6.3f  setup %6s  %s" \
+                $action $hold_slack $setup_slack $pin]
+        }
 
-puts $eco12_log \
-    "IR DROP: pads virtuales adicionales configurados en IRdrop.tcl"
+        if {[llength $pins] + [llength $ports] == 0} break
 
-puts $eco12_log "ECO12: fin"
+        if {[llength $pins] > 0} {
+            insert_buffer [get_pins $pins] -lib_cell $lib_cell
+            incr eco_total [llength $pins]
+        }
+        # Aparte, para que un fallo en los puertos no deshaga los pines
+        if {[llength $ports] > 0} {
+            if {[catch {insert_buffer [get_ports $ports] -lib_cell $lib_cell} err]} {
+                puts $eco_rpt "  ERROR en puertos: $err"
+                puts "CI_WARNING: ECO de hold en puertos falló: $err"
+            } else {
+                incr eco_total [llength $ports]
+            }
+        }
+        eco_finish
+    }
 
-close $eco12_log
+    update_timing
+    puts $eco_rpt "Buffers insertados: $eco_total"
+    puts $eco_rpt "Pines que siguen violando hold: [dict size [eco_hold_endpoints $ECO_HOLD_SCENARIOS]]"
+} eco_msg]} {
+    puts $eco_rpt "ERROR: $eco_msg"
+    puts "CI_WARNING: ECO de hold falló: $eco_msg"
+}
 
+close $eco_rpt
