@@ -624,26 +624,76 @@ create_keepout_margin \
 #
 ##########################################################################################
 
-# Dos filas de 4 macros con una columna de lógica al centro. Entradas a la
-# izquierda en R0 y a la derecha en MY.
+
+##########################################################################################
+# COLOCACIÓN DE LAS SRAM
+#
+# Dos filas de 4 macros con una columna de lógica al centro:
 #
 #   | MY |c| MY | lógica | R0 |c| R0 |
+#   | MY |c| MY | lógica | R0 |c| R0 |
 #
-# Los canales (c), los bordes y las franjas superior e inferior no tienen
-# tiras ME1 (halo de 5 um), así que se bloquean para que no queden celdas
-# sin PG. La lógica queda en la columna central y en la franja entre filas.
+# Las MY tienen sus pines a la derecha y las R0 a la izquierda, así que las
+# macros de los extremos quedan con un canal (c) y las centrales a la columna.
+#
+# Fuera de la columna no hay tiras ME1, por el halo de PG de 5 um alrededor
+# de cada macro. Esas zonas se bloquean con hard blockages para que no queden
+# celdas sin PG:
+#
+#   - Bordes izquierdo y derecho del core y los dos canales, a lo alto de cada
+#     fila de macros.
+#   - Franjas inferior y superior, entre el borde del core y las macros.
+#
+##########################################################################################
 
+set SRAM_W_UM   40.176
+set SRAM_H_UM   71.736
 set SRAM_X_UM   {2.016 46.200 107.496 151.680}
 set SRAM_Y_UM   {2.520 79.296}
 set SRAM_ORIENT {MY MY R0 R0}
 
-set FP_BLOCKAGES [list \
-    {{0 0.168} {193.872 1.680}} \
-    {{0 151.872} {193.872 153.384}} \
+foreach bank {0 1} y $SRAM_Y_UM {
+    foreach lane {0 1 2 3} x $SRAM_X_UM orient $SRAM_ORIENT {
+        set_cell_location \
+            -coordinates [list $x $y] \
+            -orientation $orient \
+            -fixed \
+            [get_cells u_data_sram/u_sram_b${bank}_l${lane}]
+    }
+}
+
+# Redondea a 3 decimales
+proc fp_um {value} { return [format "%.3f" $value] }
+
+# Borde izquierdo y derecho de cada macro con su keepout
+set x_lo {}
+set x_hi {}
+foreach x $SRAM_X_UM {
+    lappend x_lo [fp_um [expr {$x - $SRAM_KO_X}]]
+    lappend x_hi [fp_um [expr {$x + $SRAM_W_UM + $SRAM_KO_X}]]
+}
+
+# Tramos en x sin PG: bordes del core y canales, sin la columna central
+set x_gaps [list \
+    0                [lindex $x_lo 0] \
+    [lindex $x_hi 0] [lindex $x_lo 1] \
+    [lindex $x_hi 2] [lindex $x_lo 3] \
+    [lindex $x_hi 3] $CORE_WIDTH_UM \
 ]
 
-foreach {ylo yhi} {1.680 75.096 78.456 151.872} {
-    foreach {xlo xhi} {0 1.536 42.672 45.720 148.152 151.200 192.336 193.872} {
+# Franjas inferior y superior (sin la primera ni la última fila)
+set y_bot [fp_um [expr {[lindex $SRAM_Y_UM 0] - $SRAM_KO_Y}]]
+set y_top [fp_um [expr {[lindex $SRAM_Y_UM 1] + $SRAM_H_UM + $SRAM_KO_Y}]]
+set FP_BLOCKAGES [list \
+    [list [list 0 $site_H] [list $CORE_WIDTH_UM $y_bot]] \
+    [list [list 0 $y_top]  [list $CORE_WIDTH_UM [fp_um [expr {$CORE_HEIGHT_UM - $site_H}]]]] \
+]
+
+# Bordes y canales a lo alto de cada fila de macros
+foreach y $SRAM_Y_UM {
+    set ylo [fp_um [expr {$y - $SRAM_KO_Y}]]
+    set yhi [fp_um [expr {$y + $SRAM_H_UM + $SRAM_KO_Y}]]
+    foreach {xlo xhi} $x_gaps {
         lappend FP_BLOCKAGES [list [list $xlo $ylo] [list $xhi $yhi]]
     }
 }
@@ -654,16 +704,6 @@ foreach box $FP_BLOCKAGES {
         -name FP_BLOCKAGE_[incr i] \
         -type hard \
         -boundary $box
-}
-
-foreach bank {0 1} y $SRAM_Y_UM {
-    foreach lane {0 1 2 3} x $SRAM_X_UM orient $SRAM_ORIENT {
-        set_cell_location \
-            -coordinates [list $x $y] \
-            -orientation $orient \
-            -fixed \
-            [get_cells u_data_sram/u_sram_b${bank}_l${lane}]
-    }
 }
 
 
