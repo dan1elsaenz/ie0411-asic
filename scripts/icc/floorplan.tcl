@@ -628,10 +628,12 @@ set SRAM_X_UM   {2.016 46.200 102.984 147.168}
 set SRAM_Y_UM   {2.520 78.624}
 set SRAM_ORIENT {MY MY R0 R0}
 
+# Dejar una fila de 0.168 um junto a cada borde del core para evaluar
+# los conflictos entre boundary cells y PG sin cambiar las SRAM ni el core.
 set FP_BLOCKAGES [list \
-    {{0 0}       {190.008 2.520}} \
+    {{0 0.168}   {190.008 2.520}} \
     {{0 75.096}  {190.008 78.624}} \
-    {{0 151.200} {190.008 152.880}} \
+    {{0 151.200} {190.008 152.712}} \
 ]
 
 foreach {ylo yhi} {2.520 75.096 77.784 151.200} {

@@ -399,6 +399,67 @@ set_virtual_pad \
 
 
 ##########################################################################################
+# ADDITIONAL VIRTUAL PADS: BOTTOM RING MIDPOINT
+#
+# Pads adicionales en el punto medio del anillo inferior, cerca de las SRAM
+# de la fila de abajo.
+##########################################################################################
+
+proc get_bottom_ring_midpoint {net_name layer_name} {
+
+    set found_ring false
+    set best_y 1.0e30
+    set best_x 0.0
+
+    foreach_in_collection s [get_shapes \
+        -of_objects [get_nets $net_name] \
+        -filter "layer_name == $layer_name"] {
+
+        if {[get_attribute $s shape_use] ne "ring"} {
+            continue
+        }
+
+        set bbox [get_attribute $s bbox]
+        set ll [lindex $bbox 0]
+        set ur [lindex $bbox 1]
+        set xmid [expr {([lindex $ll 0] + [lindex $ur 0]) / 2.0}]
+        set ymid [expr {([lindex $ll 1] + [lindex $ur 1]) / 2.0}]
+
+        if {!$found_ring || $ymid < $best_y} {
+            set best_x $xmid
+            set best_y $ymid
+            set found_ring true
+        }
+    }
+
+    if {!$found_ring} {
+        error "No ring shape found for net $net_name on layer $layer_name"
+    }
+
+    return [list $best_x $best_y]
+}
+
+set VDD_BOTTOM_PAD_COORD \
+    [get_bottom_ring_midpoint $NDM_POWER_NET $PG_RING_H_LAYER]
+
+set VSS_BOTTOM_PAD_COORD \
+    [get_bottom_ring_midpoint $NDM_GROUND_NET $PG_RING_H_LAYER]
+
+puts "INFO: Bottom VDD virtual pad = $VDD_BOTTOM_PAD_COORD"
+puts "INFO: Bottom VSS virtual pad = $VSS_BOTTOM_PAD_COORD"
+
+set_virtual_pad \
+    -net [get_nets $NDM_POWER_NET] \
+    -coordinate $VDD_BOTTOM_PAD_COORD \
+    -layer [get_layers $PG_RING_H_LAYER]
+
+set_virtual_pad \
+    -net [get_nets $NDM_GROUND_NET] \
+    -coordinate $VSS_BOTTOM_PAD_COORD \
+    -layer [get_layers $PG_RING_H_LAYER]
+
+
+##########################################################################################
 # REPORT SUPPLY LOCATIONS
 #
 # Print the complete virtual-pad configuration before running the analysis.
