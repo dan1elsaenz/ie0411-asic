@@ -54,6 +54,34 @@ dc_shell   -f scripts/dc/dc.tcl   | tee dc.log
 icc2_shell -f scripts/icc/icc.tcl | tee icc2.log
 ```
 
+### Abrir un bloque en la GUI
+
+`icc.tcl` guarda un checkpoint en la librería `WORK/cmsdk_mcu_system_sram_top_lib` después de cada etapa.
+Para abrir uno en la GUI dentro de `icc2_shell` en el directorio de `WORK/`:
+
+```tcl
+open_lib cmsdk_mcu_system_sram_top_lib
+get_blocks -all
+open_block cmsdk_mcu_system_sram_top_lib:cmsdk_mcu_system_sram_top_<bloque>
+```
+
+Las opciones de bloques se listan a continuación:
+
+| Bloque             | Etapa                  |
+| ------------------ | ---------------------- |
+| `1_imported`       | Diseño importado de DC |
+| `2_post_floorplan` | Floorplan              |
+| `3_post_powerplan` | Red de potencia        |
+| `4_post_place`     | Placement              |
+| `5_post_cts`       | Árbol de reloj         |
+| `6_post_route`     | Routing                |
+| `7_post_eco`       | ECO                    |
+
+> [!WARNING]
+> Cada ejecución de `icc.tcl` borra y vuelve a crear la librería, así que la librería es la de la última corrida.
+> Para cambiar de bloque, `close_block` y luego otro `open_block`.
+> Al terminar, `close_lib` y `exit`.
+
 ## Ejecución remota con GitHub Actions
 
 El workflow `flow` ejecuta el flujo en `merry`, en la cuenta de la persona que lo lanza.
