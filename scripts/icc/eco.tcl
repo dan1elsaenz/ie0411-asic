@@ -185,7 +185,12 @@
 # hasta ECO_SETUP_VT_ITERS veces, porque al acelerar la peor ruta de un
 # endpoint queda expuesta la siguiente (a 3.9 ns, la in2out a flash_hsel quedó
 # en -0.0009 con 18 celdas SHT/HVT tras una sola pasada). Pasada 2: las
-# celdas X1 con fanout >= ECO_SETUP_FANOUT pasan a X2. Va antes del ECO de
+# celdas X1/X2 con fanout >= ECO_SETUP_FANOUT prueban X2/X4. Cada aumento
+# se evalua despues de legalizar y rutear; si no mejora el peor setup,
+# se restaura la referencia anterior y se repara el routing.
+# Evidencia de 0e09fc9: U27 es AN2_X2 con fanout 36 en la ruta
+# flash_hreadyout -> flash_hsel y quedaba fuera del filtro anterior X1.
+# Va antes del ECO de
 # hold para que este corrija cualquier camino corto que se acelere.
 ##########################################################################################
 
@@ -260,23 +265,44 @@ if {[catch {
                 if {[regexp {^SAED(SHT|HVT)05_(.*)$} $ref -> vt rest]} {
                     set new SAEDRVT05_$rest
                 }
-            } elseif {[string match *_X1_* $ref]} {
+            } elseif {[regexp {_X(1|2)_} $ref -> drive]} {
                 set fanout [sizeof_collection [get_flat_pins -quiet \
                     -of_objects [get_flat_nets -of_objects [get_pins $out_pin]] \
                     -filter "direction == in"]]
                 if {$fanout >= $ECO_SETUP_FANOUT} {
-                    regsub {_X1_} $ref {_X2_} new
+                    set next_drive [expr {$drive * 2}]
+                    regsub {_X[12]_} $ref "_X${next_drive}_" new
+                    puts $eco_rpt "  candidato $ref -> $new fanout=$fanout $cell"
                 }
             }
             if {$new eq ""} continue
 
+            # Conservar la referencia de libreria exacta para poder restaurarla.
+            set old_lib [get_lib_cells -of_objects [get_cells $cell]]
+            if {$pass eq "size"} {
+                set before [eco_worst_setup $ECO_SETUP_SCENARIOS]
+            }
             if {[sizeof_collection [get_lib_cells -quiet */$new]] == 0} {
                 puts $eco_rpt "  omitido  $ref -> $new no existe  $cell"
             } elseif {[catch {size_cell [get_cells $cell] [index_collection [get_lib_cells */$new] 0]} err]} {
                 puts $eco_rpt "  omitido  $ref -> $new ($err)  $cell"
             } else {
+                if {$pass eq "size"} {
+                    eco_finish
+                    update_timing
+                    set after [eco_worst_setup $ECO_SETUP_SCENARIOS]
+                    puts $eco_rpt "  prueba $ref -> $new setup antes=$before despues=$after $cell"
+                    if {$after <= $before + 0.000001} {
+                        size_cell [get_cells $cell] [index_collection $old_lib 0]
+                        eco_finish
+                        update_timing
+                        puts $eco_rpt "  restaurado $ref setup=[eco_worst_setup $ECO_SETUP_SCENARIOS] $cell"
+                        continue
+                    }
+                }
                 puts $eco_rpt "  cambiado $ref -> $new  $cell"
                 incr n
+                if {$pass eq "size" && $after >= $ECO_SETUP_TARGET_NS} break
             }
         }
 
@@ -285,8 +311,10 @@ if {[catch {
 
         if {$n > 0} {
             incr eco_changed $n
-            eco_finish
-            update_timing
+            if {$pass eq "vt"} {
+                eco_finish
+                update_timing
+            }
         }
         puts $eco_rpt "Peor slack de setup después de $pass: [eco_worst_setup $ECO_SETUP_SCENARIOS]"
     }
