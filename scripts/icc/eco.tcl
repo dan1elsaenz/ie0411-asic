@@ -201,6 +201,36 @@ set ECO_SETUP_VT_ITERS  4
 set ECO_SETUP_NWORST    5
 set ECO_SETUP_RPT       ${REPORTS_DIR}/${DESIGN_NAME}.eco_setup.rpt
 
+# Diagnostico: comparar routing y timing sin las inserciones manuales de hold.
+set ECO_HOLD_ENABLE false
+
+proc eco_setup_snapshot {stage} {
+    global REPORTS_DIR DESIGN_NAME ECO_SETUP_SCENARIOS
+    set prefix ${REPORTS_DIR}/${DESIGN_NAME}.eco_setup_${stage}
+    # Verificaciones de solo diagnostico en el area de ECO editable.
+    foreach kind {routes pg_drc pg_connectivity setup hold} {
+        if {[catch {
+            redirect -file ${prefix}.${kind}.rpt {
+                if {$kind eq "routes"} {
+                    check_routes
+                } elseif {$kind eq "pg_drc"} {
+                    check_pg_drc
+                } elseif {$kind eq "pg_connectivity"} {
+                    check_pg_connectivity
+                } else {
+                    set delay_type [expr {$kind eq "setup" ? "max" : "min"}]
+                    report_timing -delay_type $delay_type \
+                        -scenarios [get_scenarios $ECO_SETUP_SCENARIOS] \
+                        -max_paths 30 -input_pins -nets -capacitance \
+                        -significant_digits 6
+                }
+            }
+        } err]} {
+            puts "CI_WARNING: reporte ECO $stage/$kind fallo: $err"
+        }
+    }
+}
+
 # Legaliza, reconecta PG y rutea las celdas nuevas
 proc eco_finish {} {
     global NDM_POWER_NET NDM_GROUND_NET NDM_POWER_PORT NDM_GROUND_PORT
@@ -245,6 +275,9 @@ proc eco_worst_setup {scenarios} {
 
 set eco_rpt [open $ECO_SETUP_RPT w]
 set eco_changed 0
+
+update_timing
+eco_setup_snapshot before
 
 if {[catch {
     update_timing
@@ -327,6 +360,8 @@ if {[catch {
 
 close $eco_rpt
 
+update_timing
+eco_setup_snapshot after
 
 ##########################################################################################
 # ECO DE HOLD
@@ -402,6 +437,7 @@ set eco_rpt [open $ECO_HOLD_RPT w]
 set eco_total 0
 set macro_done [dict create]
 
+if {$ECO_HOLD_ENABLE} {
 if {[catch {
     foreach lib_cell_name $ECO_HOLD_CELLS {
 
@@ -491,6 +527,11 @@ if {[catch {
 } eco_msg]} {
     puts $eco_rpt "ERROR: $eco_msg"
     puts "CI_WARNING: ECO de hold falló: $eco_msg"
+}
+} else {
+    puts $eco_rpt "ECO manual de hold desactivado para aislar su efecto sobre los DRC."
+    puts $eco_rpt "Buffers insertados: 0"
+    puts "INFO: ECO manual de hold desactivado (ECO_HOLD_ENABLE=false)."
 }
 
 close $eco_rpt
