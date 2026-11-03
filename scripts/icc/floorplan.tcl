@@ -631,10 +631,9 @@ set SRAM_ORIENT {MY MY R0 R0}
 
 # Dejar una fila de 0.168 um junto a cada borde del core para evaluar
 # los conflictos entre boundary cells y PG.
-# Sin bloqueo horizontal entre filas: evaluar la colocacion en esa franja
-# y verificar conectividad PG, legalidad y DRC en la siguiente corrida.
 set FP_BLOCKAGES [list \
     {{0 0.168}   {190.992 2.520}} \
+    {{0 75.096}  {190.992 78.624}} \
     {{0 151.200} {190.992 152.712}} \
 ]
 
