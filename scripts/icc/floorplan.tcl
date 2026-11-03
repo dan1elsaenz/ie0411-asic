@@ -635,9 +635,9 @@ set SRAM_W_UM 40.176
 set SRAM_H_UM 71.736
 
 # SRAM positions (um)
-# Left columns remain unchanged.
-# Right columns move 1.512 um to the left.
-set SRAM_X_UM {1.104 46.320 105.000 150.216}
+# Inner columns move 0.504 um toward the center.
+# Outer columns remain unchanged.
+set SRAM_X_UM {1.104 46.824 104.496 150.216}
 set SRAM_Y_UM {2.268 79.044}
 
 # SRAM orientations
@@ -649,8 +649,6 @@ set SRAM_ORIENT {MY MY R0 R0}
 # ============================================================
 
 # Top and bottom peripheral strips.
-# Updated to match the new core width.
-
 set FP_BLOCKAGES [list \
     {{0 0} {191.496 1.428}} \
     {{0 151.620} {191.496 153.048}} \
@@ -661,8 +659,8 @@ set FP_BLOCKAGES [list \
 # Maintain a 0.480 um margin from each SRAM edge.
 
 set FP_CHANNELS_X {
-    {41.760 45.840}
-    {145.656 149.736}
+    {41.760 46.344}
+    {145.152 149.736}
 }
 
 # Vertical regions corresponding to SRAM rows.
@@ -683,7 +681,6 @@ foreach row $FP_ROWS_Y {
         ]
     }
 }
-
 
 
 # Create hard placement blockages.
@@ -716,7 +713,6 @@ foreach bank {0 1} y $SRAM_Y_UM {
             [get_cells u_data_sram/u_sram_b${bank}_l${lane}]
     }
 }
-
 
 
 
