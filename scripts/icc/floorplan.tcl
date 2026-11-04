@@ -635,20 +635,19 @@ set SRAM_W_UM 40.176
 set SRAM_H_UM 71.736
 
 # SRAM positions (um)
-# Inner columns move 0.504 um toward the center.
-# Outer columns remain unchanged.
-set SRAM_X_UM {1.104 46.824 104.496 150.216}
+# Outer columns move 0.504 um toward the center.
+# Inner columns remain unchanged.
+set SRAM_X_UM {1.608 46.320 105.000 149.712}
 set SRAM_Y_UM {2.268 79.044}
-
-# SRAM orientations
 set SRAM_ORIENT {MY MY R0 R0}
-
 
 # ============================================================
 # PLACEMENT BLOCKAGES
 # ============================================================
 
 # Top and bottom peripheral strips.
+# Maintain the original core dimensions.
+
 set FP_BLOCKAGES [list \
     {{0 0} {191.496 1.428}} \
     {{0 151.620} {191.496 153.048}} \
@@ -659,8 +658,8 @@ set FP_BLOCKAGES [list \
 # Maintain a 0.480 um margin from each SRAM edge.
 
 set FP_CHANNELS_X {
-    {41.760 46.344}
-    {145.152 149.736}
+    {42.264 45.840}
+    {145.656 149.232}
 }
 
 # Vertical regions corresponding to SRAM rows.
