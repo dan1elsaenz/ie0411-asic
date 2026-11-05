@@ -474,13 +474,34 @@ proc eco_hold_pending {} {
     return $n
 }
 
-# Celda que maneja el net del endpoint, o ""
-proc eco_hold_driver {ep} {
-    set driver [get_flat_pins -quiet -of_objects [get_flat_nets -of_objects $ep] \
-        -filter "direction == out"]
-    # Sin driver en el net, por ejemplo un puerto de entrada
-    if {[sizeof_collection $driver] == 0} { return "" }
-    return [get_object_name [get_cells -of_objects [index_collection $driver 0]]]
+# Celdas de la peor ruta de hold con variante más lenta, desde el endpoint
+# hacia atrás: lista de {celda ref variante}
+proc eco_hold_targets {ep} {
+    global ECO_SCENARIOS
+    set path [get_timing_paths -delay_type min \
+        -scenarios [get_scenarios $ECO_SCENARIOS] -to $ep -max_paths 1]
+
+    # Pines de salida de la ruta, del inicio al endpoint
+    set out_pins {}
+    foreach_in_collection pt [get_attribute $path points] {
+        set obj [get_attribute $pt object]
+        if {[get_attribute $obj object_class] ne "pin"} continue
+        if {[get_attribute $obj direction] ne "out"} continue
+        lappend out_pins $obj
+    }
+
+    # Recorre desde el endpoint hacia atrás
+    set targets {}
+    foreach pin [lreverse $out_pins] {
+        set cell [get_object_name [get_cells -of_objects $pin]]
+        set ref  [get_attribute [get_cells $cell] ref_name]
+        set new  [eco_hold_variant $ref]
+        # La variante debe existir
+        if {$new ne "" && [sizeof_collection [get_lib_cells -quiet */$new]] > 0} {
+            lappend targets [list $cell $ref $new]
+        }
+    }
+    return $targets
 }
 
 # Variante más lenta de la celda, o ""
@@ -555,9 +576,10 @@ proc eco_hold_pass {label rpt errors_var} {
 }
 
 # Pasada de Vt: endpoints sin margen para insertar; devuelve {cambiadas revertidas}
-proc eco_hold_vt_pass {label rpt errors_var} {
+proc eco_hold_vt_pass {label rpt errors_var blocked_var} {
     global ECO_HOLD_CELLS
     upvar 1 $errors_var errors
+    upvar 1 $blocked_var blocked
     update_timing
     set endpoints [eco_violations min]
 
@@ -576,39 +598,39 @@ proc eco_hold_vt_pass {label rpt errors_var} {
         set ep [eco_endpoint $name]
         if {[eco_hold_cell [eco_setup_slack $ep]] ne ""} continue
 
-        set cell [eco_hold_driver $ep]
-        if {$cell eq ""} {
-            incr n_omit
-            continue
-        }
-        # Cada driver cambia una sola vez por pasada
-        if {[dict exists $done $cell]} continue
-        dict set done $cell 1
+        # Prueba desde el endpoint hacia atrás hasta que un cambio se mantenga
+        set changed 0
+        foreach target [eco_hold_targets $ep] {
+            lassign $target cell ref new
+            # Revertida antes: rompe setup
+            if {[dict exists $blocked $cell]} continue
+            # Ya cambiada en esta pasada por otro endpoint
+            if {[dict exists $done $cell]} {
+                set changed 1
+                break
+            }
+            dict set done $cell 1
 
-        # La variante debe existir
-        set ref [get_attribute [get_cells $cell] ref_name]
-        set new [eco_hold_variant $ref]
-        set lib_cell [get_lib_cells -quiet */$new]
-        if {$new eq "" || [sizeof_collection $lib_cell] == 0} {
-            incr n_omit
-            continue
-        }
-
-        set wns [eco_worst_slack max]
-        if {[catch {size_cell [get_cells $cell] [index_collection $lib_cell 0]} err]} {
-            lappend errors "$new: $err"
-            incr n_omit
-            continue
-        }
-        # El driver tiene otras cargas: se verifica el setup de todo el diseño
-        update_timing
-        set wns_new [eco_worst_slack max]
-        if {$wns_new < 0 && $wns_new < $wns} {
-            size_cell [get_cells $cell] [index_collection [get_lib_cells */$ref] 0]
-            incr n_revert
-        } else {
+            set wns [eco_worst_slack max]
+            set lib_cell [index_collection [get_lib_cells */$new] 0]
+            if {[catch {size_cell [get_cells $cell] $lib_cell} err]} {
+                lappend errors "$new: $err"
+                continue
+            }
+            # La celda tiene otras cargas: se verifica el setup de todo el diseño
+            update_timing
+            set wns_new [eco_worst_slack max]
+            if {$wns_new < 0 && $wns_new < $wns} {
+                size_cell [get_cells $cell] [index_collection [get_lib_cells */$ref] 0]
+                dict set blocked $cell 1
+                incr n_revert
+                continue
+            }
             incr n
+            set changed 1
+            break
         }
+        if {!$changed} { incr n_omit }
     }
 
     # Rutea solo si hubo cambios
@@ -620,9 +642,9 @@ proc eco_hold_vt_pass {label rpt errors_var} {
     return [list $n $n_revert]
 }
 
-# Pasadas de inserción hasta que no haya qué insertar, luego la de Vt
+# Pasadas de inserción y luego de Vt, cada una hasta que no haya cambios
 proc eco_hold_run {rpt title} {
-    global ECO_HOLD_CELLS ECO_HOLD_PASSES
+    global ECO_HOLD_CELLS ECO_HOLD_PASSES ECO_HOLD_VT_ITERS
     set cells [dict keys $ECO_HOLD_CELLS]
     set line  [string repeat - [expr {51 + 11 * [llength $cells]}]]
     set labels {}
@@ -641,7 +663,18 @@ proc eco_hold_run {rpt title} {
         # Nada insertado -> termina
         if {[tcl::mathop::+ {*}[dict values $counts]] == 0} break
     }
-    lassign [eco_hold_vt_pass vt $rpt errors] n_vt n_revert
+
+    set n_vt     0
+    set n_revert 0
+    # Celdas revertidas: no se vuelven a intentar en las pasadas siguientes
+    set blocked  [dict create]
+    for {set i 1} {$i <= $ECO_HOLD_VT_ITERS} {incr i} {
+        lassign [eco_hold_vt_pass "vt $i" $rpt errors blocked] n r
+        incr n_vt     $n
+        incr n_revert $r
+        # Sin cambios -> termina
+        if {$n == 0} break
+    }
 
     puts $rpt $line
     puts $rpt [format [eco_hold_fmt] Total "" {*}[dict values $totals] $n_vt $n_revert "" ""]
@@ -671,8 +704,12 @@ proc eco_hold_run {rpt title} {
 #      antes del endpoint. La celda es la de mayor retardo de ECO_HOLD_CELLS
 #      cuyo margen de setup mínimo cabe en el del endpoint. Se repite hasta
 #      ECO_HOLD_PASSES veces sobre lo que siga violando. Los endpoints sin
-#      margen para ninguna celda pasan su driver a un Vt más lento
-#      (RVT -> HVT -> SHT), y el cambio se revierte si deja setup negativo.
+#      margen para ninguna celda pasan a un Vt más lento (RVT -> HVT -> SHT)
+#      una celda de su ruta de hold, probando desde el endpoint hacia atrás.
+#      Si el cambio deja setup negativo se revierte, la celda queda bloqueada
+#      y se prueba la anterior, hasta llegar al tramo que solo usa la ruta de
+#      hold. Se repite hasta ECO_HOLD_VT_ITERS veces porque cuando una celda
+#      llega a SHT el siguiente cambio es en la anterior de la ruta.
 #      Se omiten las rutas sin ningún net, como CE -> O dentro de una SRAM:
 #      no hay dónde insertar.
 #
@@ -699,9 +736,9 @@ proc eco_hold_run {rpt title} {
 #              -> eco_hold_cell        Celda que cabe en ese margen
 #              -> eco_hold_insert      insert_buffer antes de cada endpoint
 #              -> eco_finish           Legaliza, PG y routing
-#            -> eco_hold_vt_pass       Endpoints sin margen
+#            -> eco_hold_vt_pass       Una por pasada, para endpoints sin margen
 #              -> eco_violations       Endpoints que violan
-#              -> eco_hold_driver      Celda que maneja el endpoint
+#              -> eco_hold_targets     Celdas con variante, desde el endpoint
 #              -> eco_hold_variant     Variante más lenta
 #              -> size_cell            Cambio de celda, revertido si rompe setup
 #              -> eco_finish           Legaliza, PG y routing
@@ -720,6 +757,7 @@ set ECO_HOLD_CELLS {
     SAEDSHT05_DELL_25_FA 0.15
 }
 set ECO_HOLD_PASSES     3
+set ECO_HOLD_VT_ITERS   4
 
 set ECO_RPT             ${REPORTS_DIR}/${DESIGN_NAME}.eco.rpt
 
@@ -788,3 +826,27 @@ if {[catch {
 }
 
 close $eco_rpt
+
+
+# -----------------------------------------------------------------------------
+# Rutas de hold que violan
+# -----------------------------------------------------------------------------
+
+# Ruta completa de cada endpoint que viola hold, por escenario
+if {[catch {
+    redirect -file ${REPORTS_DIR}/${DESIGN_NAME}.hold_violations.rpt {
+        report_timing \
+            -scenarios [get_scenarios $ECO_SCENARIOS] \
+            -slack_lesser_than 0 \
+            -max_paths 2000 \
+            -nworst 1 \
+            -capacitance \
+            -transition_time \
+            -input_pins \
+            -nets \
+            -delay min \
+            -nosplit
+    }
+} eco_msg]} {
+    puts "CI_WARNING: reporte de rutas de hold falló: $eco_msg"
+}

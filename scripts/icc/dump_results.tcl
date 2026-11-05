@@ -435,7 +435,7 @@ redirect -file ${REPORTS_DIR}/${DESIGN_NAME}.clock_skew_final.rpt {
 ##########################################################################################
 
 redirect -file ${REPORTS_DIR}/${DESIGN_NAME}.power.rpt {
-    report_power -nosplit -hier
+    report_power -nosplit -hier -significant_digits 4
 }
 
 
