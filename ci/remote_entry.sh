@@ -65,19 +65,19 @@ images_stage() {
     "${xvfb}" -displayfd 3 -nolisten tcp -screen 0 1920x1080x24 \
         3> "${display_file}" 2> "${STATE_DIR}/xvfb.log" &
     local xvfb_pid=$!
-    trap 'kill "${xvfb_pid}" 2>/dev/null' RETURN
 
     for _ in $(seq 20); do
         [[ -s "${display_file}" ]] && break
         sleep 0.5
     done
-    [[ -s "${display_file}" ]] || { log "CI_ERROR: Xvfb no arrancó."; return 1; }
+    [[ -s "${display_file}" ]] || { kill "${xvfb_pid}" 2>/dev/null; log "CI_ERROR: Xvfb no arrancó."; return 1; }
     export DISPLAY=":$(tr -d '[:space:]' < "${display_file}")"
 
     log "CI_STEP: capturas del layout"
     # Grupo de procesos propio y límite de tiempo, por si la GUI se cuelga
-    setsid timeout --kill-after=30 1200 \
+    setsid --wait timeout --kill-after=30 1200 \
         icc2_shell -gui -f "${PROJECT_DIR}/ci/gui.tcl" < /dev/null > "${images_dir}/gui.log" 2>&1
+    kill "${xvfb_pid}" 2>/dev/null
     rm -f "${images_dir}"/*.idf
     grep '^CI_WARNING:' "${images_dir}/gui.log" | sed 's/^CI_WARNING: */CI_WARNING: /' >> "${PROGRESS}" || true
 
@@ -237,7 +237,10 @@ case "${cmd}" in
         [[ "${arg1:-}" =~ ^[0-9]+$ ]] || { echo "Desplazamiento no válido" >&2; exit 126; }
         size="$(stat -c %s "${PROGRESS}" 2>/dev/null || echo 0)"
         [[ "${size}" -gt "${arg1}" ]] && tail -c +"$((arg1 + 1))" "${PROGRESS}" | head -c "$((size - arg1))"
-        echo "@@STATE $(cat "${STATUS}" 2>/dev/null || echo none) ${size}"
+        state="$(cat "${STATUS}" 2>/dev/null || echo none)"
+        # El proceso murió sin dejar estado final (error del script, reinicio del servidor)
+        if [[ "${state}" == running ]] && ! is_running; then state="done:perdido"; fi
+        echo "@@STATE ${state} ${size}"
         ;;
     fetch)
         [[ -d "${ARTIFACT}" ]] || { echo "No hay reportes" >&2; exit 1; }
