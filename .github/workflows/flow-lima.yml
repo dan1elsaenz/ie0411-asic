@@ -1,0 +1,98 @@
+name: flow-lima
+
+# Variante de `flow` para cuando merry no tiene salida a Internet.
+#
+# El runner vive en lima (que sí llega a GitHub) y no ejecuta las herramientas:
+# le pide a merry, por una llave SSH restringida (ci/remote_entry.sh), que corra
+# el flujo, sigue el progreso y trae los reportes para subirlos como artifact.
+#
+# Cada integrante registra un runner en lima con la etiqueta lima-<usuario>
+# (ci/setup_lima_runner.sh).
+
+run-name: "[${{ inputs.stage }}] ${{ inputs.descripcion || github.ref_name }} (lima)"
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "check | dc | place | full"
+        type: choice
+        options: [check, dc, place, full]
+        default: check
+      descripcion:
+        description: "Descripción de la corrida"
+        type: string
+        required: false
+
+# Una corrida a la vez por persona
+concurrency:
+  group: flow-lima-${{ github.actor }}
+  cancel-in-progress: false
+
+jobs:
+  flow:
+    name: ${{ inputs.stage }} (${{ github.actor }}, lima)
+    runs-on: [self-hosted, "lima-${{ github.actor }}"]
+    timeout-minutes: 1440
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          show-progress: false
+
+      # `merry-ci` está definido en ~/.ssh/config de lima (usuario y llave)
+      - name: Enviar el commit a merry
+        run: |
+          git bundle create "$RUNNER_TEMP/repo.bundle" HEAD 2> /dev/null
+          ssh merry-ci sync < "$RUNNER_TEMP/repo.bundle"
+
+      - name: Lanzar el flujo en merry
+        run: ssh merry-ci "start ${{ inputs.stage }}"
+
+      - name: Seguir el progreso
+        run: |
+          offset=0
+          fallos=0
+          while true; do
+              if ! out=$(ssh -o ConnectTimeout=20 -o ServerAliveInterval=15 merry-ci "poll $offset" 2>&1); then
+                  fallos=$((fallos + 1))
+                  if [[ "$fallos" -gt 60 ]]; then
+                      echo "::error::No hay conexión con merry desde hace 30 minutos."
+                      exit 1
+                  fi
+                  sleep 30
+                  continue
+              fi
+              fallos=0
+
+              printf '%s\n' "$out" | sed '$d'
+              read -r _ estado offset <<< "$(printf '%s\n' "$out" | tail -n 1)"
+              [[ "$estado" == running ]] || break
+              sleep 30
+          done
+
+          if [[ "$estado" != "done:0" ]]; then
+              echo "::error::El flujo en merry terminó con estado '$estado'."
+              exit 1
+          fi
+
+      - name: Traer los reportes
+        if: always() && inputs.stage != 'check'
+        run: |
+          mkdir -p "$RUNNER_TEMP/artifact"
+          ssh merry-ci fetch | tar -x -C "$RUNNER_TEMP/artifact" || echo "::warning::No se pudieron traer los reportes."
+          [[ -f "$RUNNER_TEMP/artifact/resumen.md" ]] && cat "$RUNNER_TEMP/artifact/resumen.md" >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Subir reportes
+        if: always() && inputs.stage != 'check'
+        uses: actions/upload-artifact@v4
+        with:
+          name: reportes-${{ github.actor }}-${{ inputs.stage }}-${{ github.run_number }}-lima
+          path: ${{ runner.temp }}/artifact
+          retention-days: 14
+          if-no-files-found: warn
