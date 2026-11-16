@@ -15,9 +15,9 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "check | dc | place | full"
+        description: "check | dc | place | full | images"
         type: choice
-        options: [check, dc, place, full]
+        options: [check, dc, place, full, images]
         default: check
       descripcion:
         description: "Descripción de la corrida"
@@ -92,7 +92,7 @@ jobs:
         if: always() && inputs.stage != 'check'
         uses: actions/upload-artifact@v4
         with:
-          name: reportes-${{ github.actor }}-${{ inputs.stage }}-${{ github.run_number }}-lima
+          name: ${{ inputs.stage == 'images' && 'images' || 'reportes' }}-${{ github.actor }}-${{ inputs.stage }}-${{ github.run_number }}-lima
           path: ${{ runner.temp }}/artifact
           retention-days: 14
           if-no-files-found: warn
