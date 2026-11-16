@@ -12,7 +12,7 @@
 # Comandos (llegan en SSH_ORIGINAL_COMMAND):
 #
 #   sync                 Recibe un git bundle por stdin y deja el clone en ese commit
-#   start <etapa>        Lanza en segundo plano check | dc | place | full
+#   start <etapa>        Lanza en segundo plano check | dc | place | full | images
 #   poll <desplazamiento> Imprime el progreso nuevo y una línea "@@STATE <estado> <desplazamiento>"
 #   fetch                Entrega por stdout (tar) los reportes de la última corrida
 #
@@ -44,6 +44,52 @@ is_running() {
 }
 
 # ---------------------------------------------------------------------------
+# Capturas del layout: abre los bloques de la última corrida place/full con la
+# GUI de ICC2 sobre un servidor X virtual
+# ---------------------------------------------------------------------------
+
+images_stage() {
+    local images_dir="${ARTIFACT}"
+    rm -rf "${images_dir}"; mkdir -p "${images_dir}"
+    export IMAGES_DIR="${images_dir}" DESIGN_NAME
+
+    cd "${PROJECT_DIR}/WORK" || return 1
+    tail -n 1 runs.tsv > "${images_dir}/origen.tsv" 2>/dev/null || true
+
+    local xvfb="${HOME}/xvfb/usr/bin/Xvfb"
+    [[ -x "${xvfb}" ]] || xvfb="$(command -v Xvfb || true)"
+    [[ -n "${xvfb}" ]] || { log "CI_ERROR: No se encontró Xvfb (esperado en ~/xvfb/usr/bin/Xvfb)."; return 1; }
+
+    local display_file="${STATE_DIR}/xvfb_display"
+    : > "${display_file}"
+    "${xvfb}" -displayfd 3 -nolisten tcp -screen 0 1920x1080x24 \
+        3> "${display_file}" 2> "${STATE_DIR}/xvfb.log" &
+    local xvfb_pid=$!
+    trap 'kill "${xvfb_pid}" 2>/dev/null' RETURN
+
+    for _ in $(seq 20); do
+        [[ -s "${display_file}" ]] && break
+        sleep 0.5
+    done
+    [[ -s "${display_file}" ]] || { log "CI_ERROR: Xvfb no arrancó."; return 1; }
+    export DISPLAY=":$(tr -d '[:space:]' < "${display_file}")"
+
+    log "CI_STEP: capturas del layout"
+    # Grupo de procesos propio y límite de tiempo, por si la GUI se cuelga
+    setsid timeout --kill-after=30 1200 \
+        icc2_shell -gui -f "${PROJECT_DIR}/ci/gui.tcl" < /dev/null > "${images_dir}/gui.log" 2>&1
+    rm -f "${images_dir}"/*.idf
+    grep '^CI_WARNING:' "${images_dir}/gui.log" | sed 's/^CI_WARNING: */CI_WARNING: /' >> "${PROGRESS}" || true
+
+    if ! compgen -G "${images_dir}/*.png" > /dev/null; then
+        tail -n 20 "${images_dir}/gui.log" >> "${PROGRESS}"
+        log "CI_ERROR: No se generó ninguna captura; el log completo está en gui.log."
+        return 1
+    fi
+    return 0
+}
+
+# ---------------------------------------------------------------------------
 # Trabajo en segundo plano (solo lo invoca `start`, nunca el cliente: el
 # comando forzado ignora los argumentos que envíe)
 # ---------------------------------------------------------------------------
@@ -66,6 +112,11 @@ worker() {
     done
     ./install.sh > /dev/null || { log "CI_ERROR: install.sh falló."; return 1; }
     log "CI_STEP: ambiente listo"
+
+    if [[ "${stage}" == images ]]; then
+        images_stage
+        return $?
+    fi
 
     rc=0
     if [[ "${stage}" != check ]]; then
@@ -172,7 +223,7 @@ case "${cmd}" in
         echo "SHA $(git rev-parse --short HEAD)"
         ;;
     start)
-        [[ "${arg1:-}" =~ ^(check|dc|place|full)$ ]] || { echo "Etapa no válida: ${arg1:-}" >&2; exit 126; }
+        [[ "${arg1:-}" =~ ^(check|dc|place|full|images)$ ]] || { echo "Etapa no válida: ${arg1:-}" >&2; exit 126; }
         if is_running; then echo "Ya hay una corrida en curso." >&2; exit 1; fi
         : > "${PROGRESS}"
         rm -f "${PIDFILE}"
