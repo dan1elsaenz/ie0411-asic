@@ -89,7 +89,7 @@ redirect -file ${REPORTS_DIR}/${DESIGN_NAME}.tracks.rpt {
 
         report_tracks \
             -layer $l \
-            -significant_digits 4
+            -significant_digits 8
     }
 }
 

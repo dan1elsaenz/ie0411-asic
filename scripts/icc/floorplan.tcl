@@ -630,81 +630,87 @@ create_keepout_margin \
 # MANUAL SRAM PLACEMENT - 2 BANKS x 4 LANES
 # ============================================================
 
-# SRAM dimensions (um)
+# Cuerpo de la SRAM (um)
 set SRAM_W_UM 40.176
 set SRAM_H_UM 71.736
 
-# SRAM positions (um)
-# Outer columns move 0.504 um toward the center.
-# Inner columns remain unchanged.
-set SRAM_X_UM {1.608 46.320 105.000 149.712}
-set SRAM_Y_UM {2.268 79.044}
+# Separaciones cuerpo-a-cuerpo (um)
+set SIDE_GAP_UM   3.120    ;# l0-l1 y l2-l3 (antes 5.040)
+set CENTER_GAP_UM 18.504   ;# canal central de celdas (igual que antes)
+set BANK_GAP_UM   1.680    ;# banco0-banco1, keepouts pegados (antes 5.040)
+set Y0_UM         0.924    ;# media fila, misma fase que 2.268 / 79.044
+
+# Posiciones (SRAM_KO_X / SRAM_KO_Y ya vienen calculados arriba)
+set x0 $SRAM_KO_X
+set x1 [expr {$x0 + $SRAM_W_UM + $SIDE_GAP_UM}]
+set x2 [expr {$x1 + $SRAM_W_UM + $CENTER_GAP_UM}]
+set x3 [expr {$x2 + $SRAM_W_UM + $SIDE_GAP_UM}]
+set y0 $Y0_UM
+set y1 [expr {$y0 + $SRAM_H_UM + $BANK_GAP_UM}]
+
+set SRAM_X_UM   [list $x0 $x1 $x2 $x3]
+set SRAM_Y_UM   [list $y0 $y1]
 set SRAM_ORIENT {MY MY R0 R0}
 
-# ============================================================
-# PLACEMENT BLOCKAGES
-# ============================================================
+puts "INFO: SRAM X = $SRAM_X_UM"
+puts "INFO: SRAM Y = $SRAM_Y_UM"
 
-# Top and bottom peripheral strips.
-# Maintain the original core dimensions.
-
-set FP_BLOCKAGES [list \
-    {{0 0} {191.496 1.428}} \
-    {{0 151.620} {191.496 153.048}} \
-]
-
-
-# Narrow channels between SRAM columns.
-# Maintain a 0.480 um margin from each SRAM edge.
-
-set FP_CHANNELS_X {
-    {42.264 45.840}
-    {145.656 149.232}
-}
-
-# Vertical regions corresponding to SRAM rows.
-
-set FP_ROWS_Y {
-    {2.268 74.004}
-    {79.044 150.780}
-}
-
-# Add channel blockages for both SRAM rows.
-
-foreach row $FP_ROWS_Y {
-    foreach channel $FP_CHANNELS_X {
-
-        lappend FP_BLOCKAGES [list \
-            [list [lindex $channel 0] [lindex $row 0]] \
-            [list [lindex $channel 1] [lindex $row 1]] \
-        ]
+# Verificacion: SRAM + keepout dentro del core
+foreach x $SRAM_X_UM {
+    foreach y $SRAM_Y_UM {
+        if {$x - $SRAM_KO_X < -1e-6 || $y - $SRAM_KO_Y < -1e-6 || \
+            $x + $SRAM_W_UM + $SRAM_KO_X > $CORE_WIDTH_UM  + 1e-6 || \
+            $y + $SRAM_H_UM + $SRAM_KO_Y > $CORE_HEIGHT_UM + 1e-6} {
+            error "SRAM en ($x,$y) se sale del core ${CORE_WIDTH_UM}x${CORE_HEIGHT_UM}"
+        }
     }
 }
 
+# ============================================================
+# PLACEMENT BLOCKAGES
+# Solo se permite placement en el canal central.
+# ============================================================
 
-# Create hard placement blockages.
+set XL_MAX [expr {$x1 + $SRAM_W_UM + $SRAM_KO_X}]
+set XR_MIN [expr {$x2 - $SRAM_KO_X}]
+
+set FP_BLOCKAGES {}
+
+# Canales laterales (altura completa)
+lappend FP_BLOCKAGES [list \
+    [list [expr {$x0 + $SRAM_W_UM + $SRAM_KO_X}] 0] \
+    [list [expr {$x1 - $SRAM_KO_X}] $CORE_HEIGHT_UM]]
+lappend FP_BLOCKAGES [list \
+    [list [expr {$x2 + $SRAM_W_UM + $SRAM_KO_X}] 0] \
+    [list [expr {$x3 - $SRAM_KO_X}] $CORE_HEIGHT_UM]]
+
+# Franjas abajo / entre bancos / arriba, fuera del canal central
+foreach s [list \
+    [list 0 [expr {$y0 - $SRAM_KO_Y}]] \
+    [list [expr {$y0 + $SRAM_H_UM + $SRAM_KO_Y}] [expr {$y1 - $SRAM_KO_Y}]] \
+    [list [expr {$y1 + $SRAM_H_UM + $SRAM_KO_Y}] $CORE_HEIGHT_UM]] {
+    set ya [lindex $s 0]
+    set yb [lindex $s 1]
+    if {$yb - $ya > 1e-6} {
+        lappend FP_BLOCKAGES [list [list 0 $ya]       [list $XL_MAX $yb]]
+        lappend FP_BLOCKAGES [list [list $XR_MIN $ya] [list $CORE_WIDTH_UM $yb]]
+    }
+}
 
 set i 0
-
 foreach box $FP_BLOCKAGES {
-
     create_placement_blockage \
         -name FP_BLOCKAGE_[incr i] \
         -type hard \
         -boundary $box
 }
 
-
 # ============================================================
 # FIXED SRAM PLACEMENT
 # ============================================================
 
 foreach bank {0 1} y $SRAM_Y_UM {
-
-    foreach lane {0 1 2 3} \
-        x $SRAM_X_UM \
-        orient $SRAM_ORIENT {
-
+    foreach lane {0 1 2 3} x $SRAM_X_UM orient $SRAM_ORIENT {
         set_cell_location \
             -coordinates [list $x $y] \
             -orientation $orient \
@@ -712,8 +718,6 @@ foreach bank {0 1} y $SRAM_Y_UM {
             [get_cells u_data_sram/u_sram_b${bank}_l${lane}]
     }
 }
-
-
 
 
 ##########################################################################################
