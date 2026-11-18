@@ -630,17 +630,16 @@ create_keepout_margin \
 # MANUAL SRAM PLACEMENT - 2 BANKS x 4 LANES
 # ============================================================
 
-# Cuerpo de la SRAM (um)
 set SRAM_W_UM 40.176
 set SRAM_H_UM 71.736
 
-# Separaciones cuerpo-a-cuerpo (um)
-set SIDE_GAP_UM   3.120    ;# l0-l1 y l2-l3 (antes 5.040)
-set CENTER_GAP_UM 18.504   ;# canal central de celdas (igual que antes)
-set BANK_GAP_UM   1.680    ;# banco0-banco1, keepouts pegados (antes 5.040)
-set Y0_UM         0.924    ;# media fila, misma fase que 2.268 / 79.044
+# Separaciones cuerpo-a-cuerpo (um) - valores de la corrida con 18 DRC
+set SIDE_GAP_UM    5.040   ;# l0-l1 y l2-l3 (escape de pines de l0/l3)
+set CENTER_GAP_UM  18.504  ;# canal central de celdas
+set BANK_GAP_UM    5.040   ;# carril horizontal entre bancos
+set Y0_UM          2.268   ;# carril horizontal abajo/arriba
+set BLOCK_BANK_GAP 0       ;# 0 = franja entre bancos abierta (como antes)
 
-# Posiciones (SRAM_KO_X / SRAM_KO_Y ya vienen calculados arriba)
 set x0 $SRAM_KO_X
 set x1 [expr {$x0 + $SRAM_W_UM + $SIDE_GAP_UM}]
 set x2 [expr {$x1 + $SRAM_W_UM + $CENTER_GAP_UM}]
@@ -668,15 +667,17 @@ foreach x $SRAM_X_UM {
 
 # ============================================================
 # PLACEMENT BLOCKAGES
-# Solo se permite placement en el canal central.
 # ============================================================
-
-set XL_MAX [expr {$x1 + $SRAM_W_UM + $SRAM_KO_X}]
-set XR_MIN [expr {$x2 - $SRAM_KO_X}]
 
 set FP_BLOCKAGES {}
 
-# Canales laterales (altura completa)
+# Franjas inferior y superior (ancho completo)
+lappend FP_BLOCKAGES [list [list 0 0] \
+    [list $CORE_WIDTH_UM [expr {$y0 - $SRAM_KO_Y}]]]
+lappend FP_BLOCKAGES [list [list 0 [expr {$y1 + $SRAM_H_UM + $SRAM_KO_Y}]] \
+    [list $CORE_WIDTH_UM $CORE_HEIGHT_UM]]
+
+# Canales laterales l0-l1 y l2-l3 (altura completa)
 lappend FP_BLOCKAGES [list \
     [list [expr {$x0 + $SRAM_W_UM + $SRAM_KO_X}] 0] \
     [list [expr {$x1 - $SRAM_KO_X}] $CORE_HEIGHT_UM]]
@@ -684,17 +685,14 @@ lappend FP_BLOCKAGES [list \
     [list [expr {$x2 + $SRAM_W_UM + $SRAM_KO_X}] 0] \
     [list [expr {$x3 - $SRAM_KO_X}] $CORE_HEIGHT_UM]]
 
-# Franjas abajo / entre bancos / arriba, fuera del canal central
-foreach s [list \
-    [list 0 [expr {$y0 - $SRAM_KO_Y}]] \
-    [list [expr {$y0 + $SRAM_H_UM + $SRAM_KO_Y}] [expr {$y1 - $SRAM_KO_Y}]] \
-    [list [expr {$y1 + $SRAM_H_UM + $SRAM_KO_Y}] $CORE_HEIGHT_UM]] {
-    set ya [lindex $s 0]
-    set yb [lindex $s 1]
-    if {$yb - $ya > 1e-6} {
-        lappend FP_BLOCKAGES [list [list 0 $ya]       [list $XL_MAX $yb]]
-        lappend FP_BLOCKAGES [list [list $XR_MIN $ya] [list $CORE_WIDTH_UM $yb]]
-    }
+# Opcional: franja entre bancos fuera del canal central
+if {$BLOCK_BANK_GAP} {
+    set ya [expr {$y0 + $SRAM_H_UM + $SRAM_KO_Y}]
+    set yb [expr {$y1 - $SRAM_KO_Y}]
+    lappend FP_BLOCKAGES [list [list 0 $ya] \
+        [list [expr {$x1 + $SRAM_W_UM + $SRAM_KO_X}] $yb]]
+    lappend FP_BLOCKAGES [list [list [expr {$x2 - $SRAM_KO_X}] $ya] \
+        [list $CORE_WIDTH_UM $yb]]
 }
 
 set i 0
