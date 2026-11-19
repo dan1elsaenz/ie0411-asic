@@ -435,6 +435,11 @@ redirect -file ${REPORTS_DIR}/${DESIGN_NAME}.clock_skew_final.rpt {
 ##########################################################################################
 
 redirect -file ${REPORTS_DIR}/${DESIGN_NAME}.power.rpt {
+    report_power -nosplit -hier
+}
+
+# Misma potencia con 4 cifras, para calcular la energía por ciclo
+redirect -file ${REPORTS_DIR}/${DESIGN_NAME}.power_detail.rpt {
     report_power -nosplit -hier -significant_digits 4
 }
 

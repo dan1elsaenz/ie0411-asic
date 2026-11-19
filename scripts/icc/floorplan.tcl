@@ -644,12 +644,23 @@ create_keepout_margin \
 #     fila de macros.
 #   - Franjas inferior y superior, entre el borde del core y las macros.
 #
+# Las macros de los extremos quedan a un keepout del borde, así que su anillo
+# ME9 sale del core por los lados.
+#
+# La columna mide 18.504 um y lleva las tiras ME1 en x = 90.300 y 95.316,
+# una por net:
+#
+#   La macro 1 termina en 84.840 y su halo en 89.840, antes de la primera.
+#   La macro 2 empieza en 103.344 y su halo en 98.344, después de la segunda.
+#
+# Con 15.504 um, el mínimo para las dos tiras, la columna no rutea
+#
 ##########################################################################################
 
 set SRAM_W_UM   40.176
 set SRAM_H_UM   71.736
-set SRAM_X_UM   {2.016 46.200 107.496 151.680}
-set SRAM_Y_UM   {2.520 79.296}
+set SRAM_X_UM   {0.480 44.664 103.344 147.528}
+set SRAM_Y_UM   {2.268 79.044}
 set SRAM_ORIENT {MY MY R0 R0}
 
 foreach bank {0 1} y $SRAM_Y_UM {
@@ -694,6 +705,8 @@ foreach y $SRAM_Y_UM {
     set ylo [fp_um [expr {$y - $SRAM_KO_Y}]]
     set yhi [fp_um [expr {$y + $SRAM_H_UM + $SRAM_KO_Y}]]
     foreach {xlo xhi} $x_gaps {
+        # Con las macros a un keepout del borde, el tramo del borde queda vacío
+        if {$xhi <= $xlo} { continue }
         lappend FP_BLOCKAGES [list [list $xlo $ylo] [list $xhi $yhi]]
     }
 }
