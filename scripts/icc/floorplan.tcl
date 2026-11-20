@@ -107,7 +107,6 @@ set_app_options \
 # ways to initialize the floorplan
 ##########################################################################################
 
-
 initialize_floorplan \
     -boundary [list \
         [list 0 0] \
@@ -626,86 +625,43 @@ create_keepout_margin \
 ##########################################################################################
 
 
-# ============================================================
-# MANUAL SRAM PLACEMENT - 2 BANKS x 4 LANES
-# ============================================================
+##########################################################################################
+# COLOCACIÓN DE LAS SRAM
+#
+# Dos filas de 4 macros con una columna de lógica al centro:
+#
+#   | MY |c| MY | lógica | R0 |c| R0 |
+#   | MY |c| MY | lógica | R0 |c| R0 |
+#
+# Las MY tienen sus pines a la derecha y las R0 a la izquierda, así que las
+# macros de los extremos quedan con un canal (c) y las centrales a la columna.
+#
+# Fuera de la columna no hay tiras ME1, por el halo de PG de 5 um alrededor
+# de cada macro. Esas zonas se bloquean con hard blockages para que no queden
+# celdas sin PG:
+#
+#   - Bordes izquierdo y derecho del core y los dos canales, a lo alto de cada
+#     fila de macros.
+#   - Franjas inferior y superior, entre el borde del core y las macros.
+#
+# Las macros de los extremos quedan a un keepout del borde, así que su anillo
+# ME9 sale del core por los lados.
+#
+# La columna mide 18.504 um y lleva las tiras ME1 en x = 90.300 y 95.316,
+# una por net:
+#
+#   La macro 1 termina en 84.840 y su halo en 89.840, antes de la primera.
+#   La macro 2 empieza en 103.344 y su halo en 98.344, después de la segunda.
+#
+# Con 15.504 um, el mínimo para las dos tiras, la columna no rutea
+#
+##########################################################################################
 
-set SRAM_W_UM 40.176
-set SRAM_H_UM 71.736
-
-# Separaciones cuerpo-a-cuerpo (um) - valores de la corrida con 18 DRC
-set SIDE_GAP_UM    5.040   ;# l0-l1 y l2-l3 (escape de pines de l0/l3)
-set CENTER_GAP_UM  18.504  ;# canal central de celdas
-set BANK_GAP_UM    5.040   ;# carril horizontal entre bancos
-set Y0_UM          2.268   ;# carril horizontal abajo/arriba
-set BLOCK_BANK_GAP 0       ;# 0 = franja entre bancos abierta (como antes)
-
-set x0 $SRAM_KO_X
-set x1 [expr {$x0 + $SRAM_W_UM + $SIDE_GAP_UM}]
-set x2 [expr {$x1 + $SRAM_W_UM + $CENTER_GAP_UM}]
-set x3 [expr {$x2 + $SRAM_W_UM + $SIDE_GAP_UM}]
-set y0 $Y0_UM
-set y1 [expr {$y0 + $SRAM_H_UM + $BANK_GAP_UM}]
-
-set SRAM_X_UM   [list $x0 $x1 $x2 $x3]
-set SRAM_Y_UM   [list $y0 $y1]
+set SRAM_W_UM   40.176
+set SRAM_H_UM   71.736
+set SRAM_X_UM   {0.480 44.664 103.344 147.528}
+set SRAM_Y_UM   {2.268 79.044}
 set SRAM_ORIENT {MY MY R0 R0}
-
-puts "INFO: SRAM X = $SRAM_X_UM"
-puts "INFO: SRAM Y = $SRAM_Y_UM"
-
-# Verificacion: SRAM + keepout dentro del core
-foreach x $SRAM_X_UM {
-    foreach y $SRAM_Y_UM {
-        if {$x - $SRAM_KO_X < -1e-6 || $y - $SRAM_KO_Y < -1e-6 || \
-            $x + $SRAM_W_UM + $SRAM_KO_X > $CORE_WIDTH_UM  + 1e-6 || \
-            $y + $SRAM_H_UM + $SRAM_KO_Y > $CORE_HEIGHT_UM + 1e-6} {
-            error "SRAM en ($x,$y) se sale del core ${CORE_WIDTH_UM}x${CORE_HEIGHT_UM}"
-        }
-    }
-}
-
-# ============================================================
-# PLACEMENT BLOCKAGES
-# ============================================================
-
-set FP_BLOCKAGES {}
-
-# Franjas inferior y superior (ancho completo)
-lappend FP_BLOCKAGES [list [list 0 0] \
-    [list $CORE_WIDTH_UM [expr {$y0 - $SRAM_KO_Y}]]]
-lappend FP_BLOCKAGES [list [list 0 [expr {$y1 + $SRAM_H_UM + $SRAM_KO_Y}]] \
-    [list $CORE_WIDTH_UM $CORE_HEIGHT_UM]]
-
-# Canales laterales l0-l1 y l2-l3 (altura completa)
-lappend FP_BLOCKAGES [list \
-    [list [expr {$x0 + $SRAM_W_UM + $SRAM_KO_X}] 0] \
-    [list [expr {$x1 - $SRAM_KO_X}] $CORE_HEIGHT_UM]]
-lappend FP_BLOCKAGES [list \
-    [list [expr {$x2 + $SRAM_W_UM + $SRAM_KO_X}] 0] \
-    [list [expr {$x3 - $SRAM_KO_X}] $CORE_HEIGHT_UM]]
-
-# Opcional: franja entre bancos fuera del canal central
-if {$BLOCK_BANK_GAP} {
-    set ya [expr {$y0 + $SRAM_H_UM + $SRAM_KO_Y}]
-    set yb [expr {$y1 - $SRAM_KO_Y}]
-    lappend FP_BLOCKAGES [list [list 0 $ya] \
-        [list [expr {$x1 + $SRAM_W_UM + $SRAM_KO_X}] $yb]]
-    lappend FP_BLOCKAGES [list [list [expr {$x2 - $SRAM_KO_X}] $ya] \
-        [list $CORE_WIDTH_UM $yb]]
-}
-
-set i 0
-foreach box $FP_BLOCKAGES {
-    create_placement_blockage \
-        -name FP_BLOCKAGE_[incr i] \
-        -type hard \
-        -boundary $box
-}
-
-# ============================================================
-# FIXED SRAM PLACEMENT
-# ============================================================
 
 foreach bank {0 1} y $SRAM_Y_UM {
     foreach lane {0 1 2 3} x $SRAM_X_UM orient $SRAM_ORIENT {
@@ -715,6 +671,52 @@ foreach bank {0 1} y $SRAM_Y_UM {
             -fixed \
             [get_cells u_data_sram/u_sram_b${bank}_l${lane}]
     }
+}
+
+# Redondea a 3 decimales
+proc fp_um {value} { return [format "%.3f" $value] }
+
+# Borde izquierdo y derecho de cada macro con su keepout
+set x_lo {}
+set x_hi {}
+foreach x $SRAM_X_UM {
+    lappend x_lo [fp_um [expr {$x - $SRAM_KO_X}]]
+    lappend x_hi [fp_um [expr {$x + $SRAM_W_UM + $SRAM_KO_X}]]
+}
+
+# Tramos en x sin PG: bordes del core y canales, sin la columna central
+set x_gaps [list \
+    0                [lindex $x_lo 0] \
+    [lindex $x_hi 0] [lindex $x_lo 1] \
+    [lindex $x_hi 2] [lindex $x_lo 3] \
+    [lindex $x_hi 3] $CORE_WIDTH_UM \
+]
+
+# Franjas inferior y superior (sin la primera ni la última fila)
+set y_bot [fp_um [expr {[lindex $SRAM_Y_UM 0] - $SRAM_KO_Y}]]
+set y_top [fp_um [expr {[lindex $SRAM_Y_UM 1] + $SRAM_H_UM + $SRAM_KO_Y}]]
+set FP_BLOCKAGES [list \
+    [list [list 0 $site_H] [list $CORE_WIDTH_UM $y_bot]] \
+    [list [list 0 $y_top]  [list $CORE_WIDTH_UM [fp_um [expr {$CORE_HEIGHT_UM - $site_H}]]]] \
+]
+
+# Bordes y canales a lo alto de cada fila de macros
+foreach y $SRAM_Y_UM {
+    set ylo [fp_um [expr {$y - $SRAM_KO_Y}]]
+    set yhi [fp_um [expr {$y + $SRAM_H_UM + $SRAM_KO_Y}]]
+    foreach {xlo xhi} $x_gaps {
+        # Con las macros a un keepout del borde, el tramo del borde queda vacío
+        if {$xhi <= $xlo} { continue }
+        lappend FP_BLOCKAGES [list [list $xlo $ylo] [list $xhi $yhi]]
+    }
+}
+
+set i 0
+foreach box $FP_BLOCKAGES {
+    create_placement_blockage \
+        -name FP_BLOCKAGE_[incr i] \
+        -type hard \
+        -boundary $box
 }
 
 

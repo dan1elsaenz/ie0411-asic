@@ -688,11 +688,102 @@ proc eco_hold_run {rpt title} {
     }
 }
 
+# -----------------------------------------------------------------------------
+# Ajuste fino de setup
+# -----------------------------------------------------------------------------
+
+# Un tamaño más (X1 -> X2 -> X4), o ""
+proc eco_fine_variant {ref} {
+    if {[regsub {_X1_} $ref {_X2_} new]} { return $new }
+    if {[regsub {_X2_} $ref {_X4_} new]} { return $new }
+    return ""
+}
+
+# Celdas de la peor ruta de setup con un tamaño más, de mayor a menor
+# retardo: lista de {celda ref variante}
+proc eco_fine_targets {} {
+    global ECO_SCENARIOS
+    set path [get_timing_paths -delay_type max \
+        -scenarios [get_scenarios $ECO_SCENARIOS] -max_paths 1]
+    set found {}
+    set prev  ""
+    foreach_in_collection pt [get_attribute $path points] {
+        set obj     [get_attribute $pt object]
+        set arrival [get_attribute $pt arrival]
+        # En una salida, la diferencia con el punto anterior es el retardo de la celda
+        if {$prev ne "" && [get_attribute $obj object_class] eq "pin" \
+                && [get_attribute $obj direction] eq "out"} {
+            set cell [get_cells -of_objects $obj]
+            set ref  [get_attribute $cell ref_name]
+            set new  [eco_fine_variant $ref]
+            if {$new ne "" && [sizeof_collection [get_lib_cells -quiet */$new]] > 0} {
+                lappend found [list [get_object_name $cell] $ref $new [expr {$arrival - $prev}]]
+            }
+        }
+        set prev $arrival
+    }
+    set targets {}
+    foreach entry [lsort -real -decreasing -index 3 $found] {
+        lappend targets [lrange $entry 0 2]
+    }
+    return $targets
+}
+
+# Agranda una celda a la vez de la peor ruta; la deja solo si mejora el WNS
+# sin agregar violaciones de hold
+proc eco_fine_run {rpt title} {
+    global ECO_FINE_TRIES
+    update_timing
+    puts $rpt $title
+    set line [string repeat - 64]
+    puts $rpt [format "%-8s %-28s %10s %-10s %s" Intento Cambio WNS Estado Celda]
+    puts $rpt $line
+    puts $rpt [format "%-8s %-28s %10.4f" inicial - [eco_worst_slack max]]
+
+    set tried  {}
+    set n_keep 0
+    for {set i 1} {$i <= $ECO_FINE_TRIES} {incr i} {
+        set before [eco_worst_slack max]
+        if {$before >= 0} break
+        set hold_before [eco_hold_pending]
+
+        # Primera celda de la ruta que no se ha probado
+        set target ""
+        foreach t [eco_fine_targets] {
+            if {[lsearch -exact $tried [lindex $t 0]] < 0} { set target $t; break }
+        }
+        if {$target eq ""} break
+        lassign $target cell ref new
+        lappend tried $cell
+
+        size_cell [get_cells $cell] [index_collection [get_lib_cells */$new] 0]
+        eco_finish
+        update_timing
+
+        if {[eco_worst_slack max] > $before && [eco_hold_pending] <= $hold_before} {
+            set state queda
+            incr n_keep
+        } else {
+            # Vuelve al tamaño original
+            size_cell [get_cells $cell] [index_collection [get_lib_cells */$ref] 0]
+            eco_finish
+            update_timing
+            set state revertida
+        }
+        puts $rpt [format "%-8s %-28s %10.4f %-10s %s" $i \
+            "[eco_short_name $ref] -> [eco_short_name $new]" [eco_worst_slack max] $state $cell]
+    }
+
+    puts $rpt $line
+    puts $rpt [format "%-8s %-28s %10s %-10s" Total "$n_keep de [llength $tried]" "" ""]
+    puts $rpt ""
+}
+
 
 ##########################################################################################
 # ECO DE TIMING
 #
-# Corrige las violaciones que quedan después de route_opt, en cuatro etapas:
+# Corrige las violaciones que quedan después de route_opt, en cinco etapas:
 #
 #   1. Setup: Las celdas de las rutas con slack < ECO_SETUP_TARGET_NS pasan a
 #      una variante más rápida. Primero el Vt (a RVT), que se repite hasta
@@ -719,6 +810,12 @@ proc eco_hold_run {rpt title} {
 #   4. Hold tras setup: Si queda hold negativo fuera de rutas internas, por
 #      ejemplo por el cambio a RVT, se repite la etapa 2.
 #
+#   5. Ajuste fino de setup: Si sigue habiendo setup negativo, se agranda una
+#      celda de la peor ruta (X1 -> X2 -> X4), empezando por la de mayor
+#      retardo. Queda solo si mejora el WNS sin agregar endpoints de hold que
+#      violan; si no, se revierte y se prueba la siguiente. Hasta
+#      ECO_FINE_TRIES intentos o hasta que el setup cierre.
+#
 # Funciones de cada etapa:
 #
 #   Setup  eco_setup_run
@@ -743,6 +840,12 @@ proc eco_hold_run {rpt title} {
 #              -> size_cell            Cambio de celda, revertido si rompe setup
 #              -> eco_finish           Legaliza, PG y routing
 #
+#   Fino   eco_fine_run                Un intento por celda
+#            -> eco_fine_targets       Celdas de la peor ruta, de mayor a menor retardo
+#              -> eco_fine_variant     Un tamaño más
+#            -> size_cell              Cambio de celda, revertido si no mejora
+#            -> eco_finish             Legaliza, PG y routing
+#
 ##########################################################################################
 
 set ECO_SCENARIOS       {func_slow func_tt func_fast}
@@ -758,6 +861,8 @@ set ECO_HOLD_CELLS {
 }
 set ECO_HOLD_PASSES     3
 set ECO_HOLD_VT_ITERS   4
+
+set ECO_FINE_TRIES      6
 
 set ECO_RPT             ${REPORTS_DIR}/${DESIGN_NAME}.eco.rpt
 
@@ -810,6 +915,20 @@ if {[catch {
 } eco_msg]} {
     puts $eco_rpt "ERROR: $eco_msg"
     puts "CI_WARNING: ECO de hold tras setup falló: $eco_msg"
+}
+
+
+# -----------------------------------------------------------------------------
+# 5. Ajuste fino de setup
+# -----------------------------------------------------------------------------
+
+# Solo si sigue habiendo setup negativo
+if {[catch {
+    update_timing
+    if {[eco_worst_slack max] < 0} { eco_fine_run $eco_rpt "Ajuste fino de setup" }
+} eco_msg]} {
+    puts $eco_rpt "ERROR: $eco_msg"
+    puts "CI_WARNING: ajuste fino de setup falló: $eco_msg"
 }
 
 
