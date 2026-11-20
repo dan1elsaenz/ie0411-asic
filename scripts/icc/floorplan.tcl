@@ -660,7 +660,7 @@ create_keepout_margin \
 set SRAM_W_UM   40.176
 set SRAM_H_UM   71.736
 set SRAM_X_UM   {0.480 44.664 103.344 147.528}
-set SRAM_Y_UM   {2.268 79.044}
+set SRAM_Y_UM   {2.268 77.364}
 set SRAM_ORIENT {MY MY R0 R0}
 
 foreach bank {0 1} y $SRAM_Y_UM {

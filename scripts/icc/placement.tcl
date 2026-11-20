@@ -139,6 +139,29 @@ set_app_options \
     -value place_
 
 
+# -----------------------------------------------------------------------------
+# OPTIMIZACION DE POTENCIA
+#
+# La potencia total esta en el limite (15.024 mW a 3.84 ns). El 86 % es de
+# las SRAM y no se puede reducir; se activa la optimizacion de potencia
+# dinamica + leakage para recortar la parte de la logica (~2 mW) y asi poder
+# bajar el periodo sin pasar de 15 mW.
+#
+# func_tt es el escenario que usa report_power.
+# -----------------------------------------------------------------------------
+
+set_scenario_status func_tt \
+    -dynamic_power true \
+    -leakage_power true
+
+set_app_options \
+    -name opt.power.mode \
+    -value total
+
+set_app_options \
+    -name opt.power.effort \
+    -value high
+
 ##########################################################################################
 # SAED05 LEGALIZER SETTINGS
 #
