@@ -427,6 +427,9 @@ connect_pg_net \
 set ALL_INPUT_PORTS  [all_inputs]
 set ALL_OUTPUT_PORTS [all_outputs]
 
+# Pines juntos para acortar las nets de E/S hasta la columna de lógica
+set PIN_SPACING_TRACKS 10
+
 
 # -----------------------------------------------------------------------------
 # INPUT PORTS
@@ -440,7 +443,7 @@ if {[sizeof_collection $ALL_INPUT_PORTS] > 0} {
         -ports $ALL_INPUT_PORTS \
         -allowed_layers {ME5} \
         -sides {2} \
-        -pin_spacing 15 \
+        -pin_spacing $PIN_SPACING_TRACKS \
         -width 0.11 \
         -length 0.11
 }
@@ -458,7 +461,7 @@ if {[sizeof_collection $ALL_OUTPUT_PORTS] > 0} {
         -ports $ALL_OUTPUT_PORTS \
         -allowed_layers {ME5} \
         -sides {4} \
-        -pin_spacing 20 \
+        -pin_spacing $PIN_SPACING_TRACKS \
         -width 0.11 \
         -length 0.11
 }
@@ -644,14 +647,14 @@ create_keepout_margin \
 #     fila de macros.
 #   - Franjas inferior y superior, entre el borde del core y las macros.
 #
-# Las macros de los extremos quedan a un keepout del borde, así que su anillo
-# ME9 sale del core por los lados.
+# Todas las macros quedan a un keepout del borde del core, así que su anillo
+# ME9 sale del core por los lados y su anillo ME10 por arriba y por abajo.
 #
 # La columna mide 18.504 um y lleva las tiras ME1 en x = 90.300 y 95.316,
 # una por net:
 #
-#   La macro 1 termina en 84.840 y su halo en 89.840, antes de la primera.
-#   La macro 2 empieza en 103.344 y su halo en 98.344, después de la segunda.
+#   La macro 1 termina en 84.192 y su halo en 89.192, antes de la primera.
+#   La macro 2 empieza en 102.696 y su halo en 97.696, después de la segunda.
 #
 # Con 15.504 um, el mínimo para las dos tiras, la columna no rutea
 #
@@ -659,8 +662,8 @@ create_keepout_margin \
 
 set SRAM_W_UM   40.176
 set SRAM_H_UM   71.736
-set SRAM_X_UM   {0.480 44.664 103.344 147.528}
-set SRAM_Y_UM   {2.268 79.044}
+set SRAM_X_UM   {0.480 44.016 102.696 146.232}
+set SRAM_Y_UM   {0.840 77.448}
 set SRAM_ORIENT {MY MY R0 R0}
 
 foreach bank {0 1} y $SRAM_Y_UM {
@@ -674,7 +677,7 @@ foreach bank {0 1} y $SRAM_Y_UM {
 }
 
 # Redondea a 3 decimales
-proc fp_um {value} { return [format "%.3f" $value] }
+proc fp_um {value} { return [format "%.3f" [expr {round($value * 1000) / 1000.0}]] }
 
 # Borde izquierdo y derecho de cada macro con su keepout
 set x_lo {}
@@ -695,10 +698,12 @@ set x_gaps [list \
 # Franjas inferior y superior (sin la primera ni la última fila)
 set y_bot [fp_um [expr {[lindex $SRAM_Y_UM 0] - $SRAM_KO_Y}]]
 set y_top [fp_um [expr {[lindex $SRAM_Y_UM 1] + $SRAM_H_UM + $SRAM_KO_Y}]]
-set FP_BLOCKAGES [list \
-    [list [list 0 $site_H] [list $CORE_WIDTH_UM $y_bot]] \
-    [list [list 0 $y_top]  [list $CORE_WIDTH_UM [fp_um [expr {$CORE_HEIGHT_UM - $site_H}]]]] \
-]
+set FP_BLOCKAGES {}
+foreach {ylo yhi} [list $site_H $y_bot $y_top [fp_um [expr {$CORE_HEIGHT_UM - $site_H}]]] {
+    # Con las macros a un keepout del borde, la franja queda vacía
+    if {$yhi <= $ylo} { continue }
+    lappend FP_BLOCKAGES [list [list 0 $ylo] [list $CORE_WIDTH_UM $yhi]]
+}
 
 # Bordes y canales a lo alto de cada fila de macros
 foreach y $SRAM_Y_UM {
