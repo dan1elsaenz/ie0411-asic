@@ -1,0 +1,169 @@
+% =============================================================================
+% 3_configuracion.tex
+% =============================================================================
+
+\section{Cambios en la configuración}
+\label{sec:configuracion}
+
+Esta sección explica cada cambio de la configuración final con respecto a la versión inicial del profesor.
+Para cada uno se indica qué hace, por qué es importante y qué beneficio aporta.
+Los experimentos que sustentan las decisiones se presentan en la Sección \ref{sec:experimentos}.
+
+\subsection{Resumen de cambios}
+
+Los cambios de configuración se concentran en cuatro archivos de \texttt{scripts/}.
+Los demás scripts de DC y ICC2 quedaron idénticos a los originales.
+La Tabla \ref{tab:cambios_config} resume los parámetros modificados.
+
+\begin{table}[htb]
+    \centering
+    \begin{tblr}{
+        colspec = {llcc},
+        row{2-Z} = {rowsep=2pt},
+    }
+        \toprule
+        Archivo & Parámetro & Estado inicial & Estado final \\
+        \midrule
+        \texttt{project\_config.tcl} & \texttt{CLOCK\_PERIOD\_NS}       & $20.0$                     & $3.835$ \\
+        \texttt{project\_config.tcl} & \texttt{CORE\_WIDTH\_UM}         & $300.000$                  & $186.888$ \\
+        \texttt{project\_config.tcl} & \texttt{CORE\_HEIGHT\_UM}        & $260.064$                  & $150.024$ \\
+        \texttt{floorplan.tcl}       & Colocación de las SRAM           & Automática                 & Manual y fija \\
+        \texttt{floorplan.tcl}       & \textit{Hard blockages}          & Ninguno                    & $4$ \\
+        \texttt{floorplan.tcl}       & Separación de pines (entradas)   & $15$ \textit{tracks}       & $10$ \textit{tracks} \\
+        \texttt{floorplan.tcl}       & Separación de pines (salidas)    & $20$ \textit{tracks}       & $10$ \textit{tracks} \\
+        \texttt{ir\_drop.tcl}        & Pads virtuales por red           & $1$                        & $2$ \\
+        \texttt{eco.tcl}             & ECO de timing                    & Sin comandos     & Cinco etapas \\
+        \bottomrule
+    \end{tblr}
+    \caption{Parámetros modificados con respecto a la configuración base.}
+    \label{tab:cambios_config}
+\end{table}
+
+\subsection{Período de reloj}
+
+\texttt{CLOCK\_PERIOD\_NS} define el período del reloj principal en las restricciones de temporización.
+DC y ICC2 lo usan para dimensionar la lógica y para decidir qué rutas violan \textit{setup}.
+Se cambió de $\SI{20}{\nano\second}$ a $\SI{3.835}{\nano\second}$.
+
+El período es una de las tres métricas de la competencia y determina la potencia, por lo que se redujo hasta el menor valor que cumple el límite de potencia (véase Sección \ref{sec:exp_7}).
+
+\subsection{Dimensiones del \textit{core}}
+
+\texttt{CORE\_WIDTH\_UM} y \texttt{CORE\_HEIGHT\_UM} definen el ancho y el alto del \textit{core} en \si{\micro\meter}.
+Pasaron de $300.000 \times \SI{260.064}{\micro\meter}$ a $186.888 \times \SI{150.024}{\micro\meter}$.
+
+El \textit{core} del \textit{baseline} era mucho mayor que el área ocupada, con una utilización de \SI{2.17}{\percent}.
+Reducirlo sube la utilización, acorta las conexiones y disminuye el área, que también cuenta en la competencia.
+El límite inferior lo fijan las $8$ SRAM, que con sus halos ocupan aproximadamente $\SI{24200}{\micro\meter\squared}$ y la anchura de la columna de lógica entre ellas (véase Sección \ref{sec:floorplan}).
+
+El área del \textit{core} es de $\SI{28037.69}{\micro\meter\squared}$ y la utilización sube de \SI{2.17}{\percent} a \SI{49.80}{\percent}, sobre el mínimo de \SI{35}{\percent}.
+
+\subsection{Colocación de las SRAM y bloqueos del \textit{placement}}
+
+En el \textit{baseline}, ICC2 coloca las $8$ macros automáticamente.
+En la configuración final, \texttt{floorplan.tcl} las coloca con \texttt{set\_cell\_location} en dos filas de cuatro, con orientaciones \texttt{MY MY R0 R0} y estado fijo.
+Entre las dos macros centrales de cada fila queda una columna de $\SI{18.504}{\micro\meter}$ para la lógica.
+Además, se crean $4$ \textit{hard blockages} en los canales laterales entre macros, uno por canal y por fila.
+
+Alrededor de cada SRAM, \texttt{powerplan.tcl} deja $\SI{5}{\micro\meter}$ sin tiras de ME1, que es la capa que lleva VDD y VSS a las filas de celdas.
+Si el \textit{placement} coloca celdas en esas zonas, quedan sin alimentación.
+Por eso toda la lógica debe quedar en una sola región donde sí quepan las tiras de ambas redes, y los canales deben bloquearse.
+La columna mide $\SI{18.504}{\micro\meter}$ para contener una tira de VDD y una de VSS (en $x = \SI{90.300}{\micro\meter}$ y $\SI{95.316}{\micro\meter}$).
+Cada macro tiene sus entradas (direcciones, datos de entrada y control) en un lado vertical y sus salidas \texttt{O} en el opuesto, y las orientaciones en espejo hacen que las entradas de las dos macros contiguas a la columna miren hacia ella.
+
+Una primera colocación en dos filas sin columna dejó la lógica en tiras de $3$ a $\SI{8}{\micro\meter}$ y resultó en $4833$ violaciones de DRC y $2675$ celdas sin VDD.
+Con la columna y los bloqueos se obtienen $11$ violaciones de DRC y $0$ celdas sin alimentación.
+Los anchos menores de columna probados no rutearon (véase Sección \ref{sec:experimentos}), por lo que $\SI{18.504}{\micro\meter}$ fue el mínimo funcional encontrado.
+
+\subsection{Ubicación de pines}
+
+La variable \texttt{PIN\_SPACING\_TRACKS} define la separación entre pines de entrada y de salida, en \textit{tracks} de la capa ME5.
+Se redujo de $15$ (entradas) y $20$ (salidas) a $10$ en ambos casos.
+
+La ruta crítica de \textit{setup} es de entrada a salida y las nets de E/S eran largas.
+Con la separación original, los pines ocupaban unos $\SI{93}{\micro\meter}$ (entradas) y $\SI{194}{\micro\meter}$ (salidas).
+Como \texttt{place\_pins} corre antes de colocar las celdas, juntar los pines acorta esas nets.
+
+Junto con el ajuste de las franjas del \textit{core}, que no afecta la temporización, esta separación llevó las violaciones de \textit{setup} de $1$ a $0$.
+El peor \textit{slack} inicial del ECO mejoró unos $\SI{2}{\pico\second}$ (de $\SI{-0.0075}{\nano\second}$ a $\SI{-0.0053}{\nano\second}$), sin congestión en los extremos de la columna.
+Como ambos cambios se aplicaron juntos, esa mejora no puede atribuirse solo a los pines.
+
+\subsection{Puntos de alimentación del análisis de IR drop}
+
+\texttt{ir\_drop.tcl} define pads virtuales, los puntos por donde el análisis inyecta la alimentación.
+El \textit{baseline} usa uno por red, en el punto medio del anillo superior.
+Se agregó un pad de VDD y uno de VSS en el punto medio del anillo inferior.
+
+Las SRAM consumen el \SI{93}{\percent} de la corriente y la mitad está en la fila inferior, lejos del único pad.
+El máximo de caída ocurría en ME8 sobre las SRAM inferiores, y la especificación exige menos de $\SI{20}{\milli\volt}$.
+
+Los valores de IR drop obtenidos se presentan en la Sección \ref{sec:resultados}.
+
+\subsection{ECO de timing}
+
+En el \textit{baseline}, \texttt{eco.tcl} es una plantilla con ejemplos que no se ejecutan.
+Se reemplazó por un ECO que corre después del \textit{routing} y repara las violaciones de \textit{setup} y de \textit{hold} que deja \texttt{route\_opt}.
+Tras el \textit{routing} de la configuración final, el peor \textit{slack} de \textit{setup} es de $\SI{-0.0013}{\nano\second}$ y $155$ endpoints violan \textit{hold} ($64$ de ellos son rutas internas de las SRAM), mientras que el requisito es cero violaciones de ambos tipos.
+Por eso el ECO se basa en los reportes de temporización y modifica solo las celdas de las rutas que violan.
+
+El ECO evalúa los tres escenarios (\texttt{func\_slow}, \texttt{func\_tt} y \texttt{func\_fast}) y de cada endpoint toma su peor \textit{slack} entre ellos.
+Cada modificación termina con el mismo cierre:
+\begin{enumerate}
+    \item Se legaliza el \textit{placement} de forma incremental, para que las celdas nuevas queden en filas legales.
+    \item Se conectan las celdas nuevas a VDD y VSS.
+    \item Se ejecuta \texttt{route\_eco}, que rutea solo lo modificado.
+    \item Se recalcula la temporización.
+\end{enumerate}
+
+\subsubsection{\textit{Setup}}
+
+Se buscan las rutas con \textit{slack} menor a $\SI{0.01}{\nano\second}$, hasta $500$ rutas y las $5$ peores por endpoint.
+Cada celda que tiene un pin de salida en esas rutas es candidata a un cambio.
+El cambio se hace en dos pasadas:
+\begin{enumerate}
+    \item \textbf{Tensión eléctrica de umbral.}
+    Las celdas con tensión eléctrica de umbral alta (SHT o HVT) pasan a su equivalente RVT, que es la más rápida y tiene la misma función y tamaño.
+    Esta pasada se repite hasta $4$ veces, porque al acelerar la peor ruta de un endpoint queda la siguiente.
+    Termina antes si una pasada no cambia ninguna celda.
+    \item \textbf{Tamaño.}
+    Las celdas de tamaño X1 cuya salida alimenta $8$ entradas o más pasan a X2, para que la celda maneje mejor la carga.
+\end{enumerate}
+
+\subsubsection{\textit{Hold}}
+
+La corrección de \textit{hold} consiste en retrasar el dato que llega al endpoint y se hace con el siguiente procedimiento:
+\begin{enumerate}
+    \item \textbf{Endpoints que violan.}
+    Se toma la peor ruta de \textit{hold} con \textit{slack} negativo de cada pin de entrada de un registro o puerto de salida, hasta $2000$ rutas, y se conserva una por endpoint.
+    \item \textbf{Rutas internas.}
+    Una ruta es interna si después de su punto de inicio, todos sus puntos son pines de salida, como ocurre de \texttt{CE} a \texttt{O} dentro de una SRAM.
+    Esas rutas no cruzan ningún \textit{net}, así que no hay dónde insertar una celda y se omiten.
+    \item \textbf{Margen de \textit{setup}.}
+    La celda de retardo también atrasa la ruta de \textit{setup} que llega al endpoint.
+    Por eso se calcula el peor \textit{slack} de \textit{setup} de ese endpoint y solo se inserta si es de al menos $\SI{0.15}{\nano\second}$.
+    Los endpoints con menos margen quedan marcados como \textquote{sin margen}.
+    \item \textbf{Inserción.}
+    Los endpoints con margen se agrupan según sean pines o puertos y para cada grupo se ejecuta \texttt{insert\_buffer} con la celda \texttt{SAEDSHT05\_\allowbreak DELL\_\allowbreak 25\_\allowbreak FA}.
+    La celda queda justo antes de cada endpoint, entre la red que lo alimenta y su pin, de modo que solo se retrasa la ruta hacia ese endpoint y no las demás cargas de la red.
+    \item \textbf{Repetición.}
+    Se recalculan las violaciones y se repiten los pasos $1$ a $4$ hasta $3$ veces, porque las celdas insertadas cambian los \textit{slacks} de los endpoints cercanos.
+    \item \textbf{Endpoints sin margen.}
+    Para cada uno se toma su peor ruta de \textit{hold} y, desde el endpoint hacia atrás, se busca la primera celda con una variante de tensión eléctrica de umbral más lenta (RVT a HVT o HVT a SHT).
+    Se cambia esa celda y se recalcula el peor \textit{slack} de \textit{setup} de todo el diseño, porque la celda puede tener otras cargas.
+    Si el \textit{setup} queda negativo y peor que antes, el cambio se revierte, la celda se bloquea y se prueba la anterior de la ruta.
+    Este paso se repite hasta $4$ veces, porque cuando una celda llega a SHT el siguiente cambio debe hacerse en la celda anterior.
+\end{enumerate}
+
+\subsubsection{Etapas de repetición y ajuste fino}
+
+El ECO ejecuta las etapas en el siguiente orden: \textit{setup}, \textit{hold}, \textit{setup} tras \textit{hold}, \textit{hold} tras \textit{setup} y ajuste fino.
+Las etapas intermedias solo se ejecutan si hacen falta:
+\begin{itemize}
+    \item \textit{Setup} tras \textit{hold} repite el procedimiento de \textit{setup} si las celdas de retardo dejaron un \textit{slack} negativo.
+    \item \textit{Hold} tras \textit{setup} repite el procedimiento de \textit{hold} si el cambio a RVT creó nuevas violaciones fuera de las rutas internas.
+    \item El ajuste fino se ejecuta si aún queda \textit{setup} negativo.
+    Toma la peor ruta de \textit{setup}, ordena sus celdas por retardo y prueba una a la vez con un tamaño más (X1 a X2 y X2 a X4), hasta $6$ intentos.
+    La celda queda solo si mejora el peor \textit{slack} sin aumentar los endpoints que violan \textit{hold}; en caso contrario se revierte.
+\end{itemize}
+
+Los resultados del ECO en la configuración final se presentan en la Sección \ref{sec:resultados}.

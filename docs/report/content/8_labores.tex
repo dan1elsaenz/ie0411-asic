@@ -1,0 +1,62 @@
+% =============================================================================
+% 8_labores.tex
+% =============================================================================
+
+\section{Labores por integrante}
+\label{sec:labores}
+
+La Tabla \ref{tab:labores} describe las labores realizadas por cada integrante del grupo.
+Además, el diseño final resultó de comparar las alternativas exploradas por cada integrante, en el primer avance y después; las pruebas que no mejoraron el diseño también fijaron los límites del \textit{floorplan} y del período.
+
+\begin{table}[htb]
+    \centering
+    \begin{tblr}{
+        colspec = {lQ[l,wd=11cm]},
+        row{2-Z} = {rowsep=2pt},
+    }
+        \toprule
+        Integrante & Labores \\
+        \midrule
+        Daniel Sáenz Obando &
+        \begin{minipage}[t]{\linewidth}\raggedright
+        \begin{itemize}\setlength{\itemsep}{0pt}\setlength{\topsep}{0pt}\setlength{\parsep}{0pt}
+            \item Diseño del \textit{floorplan} con la columna central de lógica, los \textit{hard blockages} y su compactación posterior (punto de partida los cambios de Jose Manuel).
+            \item Ubicación de los pines de entrada y salida y ajuste de su separación.
+            \item Segundo par de pads virtuales para el IR-drop.
+            \item Exploración del período hasta el límite de potencia.
+            \item ECO dirigido de \textit{setup} y de \textit{hold} después del enrutamiento.
+            \item Redacción del reporte y documentación del avance y de las modificaciones.
+        \end{itemize}
+        \end{minipage} \\
+        Brandon Jiménez Campos &
+        \begin{minipage}[t]{\linewidth}\raggedright
+        \begin{itemize}\setlength{\itemsep}{0pt}\setlength{\topsep}{0pt}\setlength{\parsep}{0pt}
+            \item Reducción del período de reloj, ajustando el tamaño del \textit{core} en cada paso.
+            \item Pads virtuales para el análisis de IR-drop.
+            \item Exploración del \textit{floorplan} con las SRAM en dos filas y la lógica en el canal central, con varias iteraciones de colocación y \textit{blockages}.
+            \item Elaboración de la presentación y documentación del avance y de las modificaciones.
+        \end{itemize}
+        \end{minipage} \\
+        Luis Diego Ramírez Leitón &
+        \begin{minipage}[t]{\linewidth}\raggedright
+        \begin{itemize}\setlength{\itemsep}{0pt}\setlength{\topsep}{0pt}\setlength{\parsep}{0pt}
+            \item Reducción del período de reloj, con pruebas de pasos finos para ubicar el límite impuesto por la potencia.
+            \item Experimentos de \textit{floorplan} con disposiciones variadas de las SRAM y de la lógica, y con distintos bloqueos de \textit{placement}.
+            \item Redacción del reporte y documentación del avance y de las modificaciones.
+        \end{itemize}
+        \end{minipage} \\
+        Jose Manuel Solís Quesada &
+        \begin{minipage}[t]{\linewidth}\raggedright
+        \begin{itemize}\setlength{\itemsep}{0pt}\setlength{\topsep}{0pt}\setlength{\parsep}{0pt}
+            \item Reducción del tamaño del \textit{core}: colocación manual y compactación de las SRAM, incluida la disposición con las macros dentro del \textit{core}.
+            \item Experimentos de \textit{floorplan} con disposiciones variadas de las SRAM y de la lógica, y con distintos bloqueos de \textit{placement}.
+            \item Pads virtuales y mejoras al análisis de IR-drop.
+            \item Optimización de la potencia en la etapa de \textit{placement}.
+            \item Elaboración de la presentación y documentación del avance y de las modificaciones.
+        \end{itemize}
+        \end{minipage} \\
+        \bottomrule
+    \end{tblr}
+    \caption{Labores por integrante.}
+    \label{tab:labores}
+\end{table}

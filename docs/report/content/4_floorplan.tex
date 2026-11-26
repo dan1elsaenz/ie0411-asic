@@ -1,0 +1,96 @@
+% =============================================================================
+% 4_floorplan.tex
+% =============================================================================
+
+\section{Decisiones del \textit{floorplan}}
+\label{sec:floorplan}
+
+La Figura \ref{fig:floorplan_final} muestra el \textit{floorplan} final.
+Esta sección explica las decisiones que llevaron a él, desde las dimensiones del \textit{core} y la ubicación de las macros SRAM y de los pines hasta las alternativas que se descartaron.
+Los valores de los parámetros modificados se listan en la Sección \ref{sec:configuracion} y los experimentos que sustentan cada decisión, en la Sección \ref{sec:experimentos}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.9\textwidth]{images/final/floorplan_final.png}
+    \caption{\textit{Floorplan} final tras el paso de colocación de las macros SRAM, con la lógica en la columna central y los pines en los bordes superior e inferior.}
+    \label{fig:floorplan_final}
+\end{figure}
+
+La Figura \ref{fig:floorplan_escala} muestra el mismo \textit{floorplan} como diagrama a escala, con las distancias que definen la disposición.
+
+\begin{figure}[htbp]
+    \centering
+    \input{images/final/floorplan_tikz}
+    \caption{Diagrama del \textit{floorplan} final con las cotas de interés.}
+    \label{fig:floorplan_escala}
+\end{figure}
+
+\subsection{Dimensiones y utilización}
+
+El \textit{core} final mide $186.888 \times \SI{150.024}{\micro\meter}$ (\SI{28038}{\micro\meter\squared} de área) y el \textit{die} $216.888 \times \SI{180.264}{\micro\meter}$, ya que el \textit{die} se obtiene sumando al \textit{core} un margen de \SI{15.000}{\micro\meter} por lado en X y de \SI{15.120}{\micro\meter} en Y.
+La utilización resultante es de \SI{49.80}{\percent}, frente a \SI{2.17}{\percent} del \textit{baseline}, con lo cual supera el mínimo de \SI{35}{\percent} requerido.
+La utilización reportada por \texttt{report\_utilization} se calcula sobre el área disponible para celdas estándar; es decir, sin contar las macros, los \textit{keepouts} ni los \textit{blockages}.
+
+Las dimensiones no se escogieron por un valor objetivo, sino por la geometría de las macros.
+Las 8 SRAM miden $40.176 \times \SI{71.736}{\micro\meter}$ cada una y ocupan \SI{23057}{\micro\meter\squared}, cerca del \SI{82}{\percent} del \textit{core}.
+De modo que, el tamaño queda fijado por la disposición de las macros más la columna de lógica y los canales mínimos entre ellas.
+Cada reducción de área sube la utilización y acorta los cables, pero reduce el espacio de enrutamiento, así que el criterio fue reducir el \textit{core} mientras el enrutamiento siguiera terminando con menos de 80 violaciones DRC.
+En cada paso se eliminó espacio que no alojaba celdas (márgenes, canales y franjas que solo contenían \textit{blockages} o anillos) y el \textit{core} final quedó en el límite, puesto que los intentos de reducirlo más fallaron (véase Tabla \ref{tab:alternativas_floorplan}).
+
+\subsection{Ubicación y orientación de las macros SRAM}
+
+Las 8 macros \texttt{MEMIP1RW512x8} se colocaron manualmente y fijas en dos filas de cuatro, separadas en dos grupos de cuatro (2 columnas por 2 filas cada uno) por una columna central de lógica de \SI{18.504}{\micro\meter}.
+El grupo izquierdo usa orientación MY y el derecho R0, de modo que las entradas de las dos macros contiguas a la columna (direcciones, datos de entrada y control) miren hacia ella; las salidas \texttt{O} quedan en el lado opuesto de cada macro. Los pines están en los lados verticales de las macros, accesibles desde los canales y desde la columna.
+Los anchos suman $4 \times \SI{40.176}{\micro\meter}$ de macros, 2 canales de \SI{3.36}{\micro\meter} y la columna de \SI{18.504}{\micro\meter}, para un total de \SI{185.928}{\micro\meter} y el resto (\SI{0.96}{\micro\meter}) son márgenes laterales.
+Verticalmente, las dos filas suman \SI{143.472}{\micro\meter} y el hueco entre ellas es de \SI{4.872}{\micro\meter}, con \SI{1.68}{\micro\meter} de margen restante.
+
+Esta disposición se hizo según cuatro criterios:
+\begin{itemize}
+    \item \textbf{Conectividad:} Toda la lógica (los dos procesadores y el resto del sistema) queda concentrada en la columna central, de modo que las conexiones con las ocho memorias llegan a ella desde ambos lados.
+    \item \textbf{Alimentación y enrutamiento:} Alrededor de cada SRAM hay un halo de \SI{5}{\micro\meter} sin líneas ME1 (la capa que lleva VDD y VSS a las filas de celdas), por lo que, una celda estándar colocada ahí queda sin alimentación. Por eso, la lógica se limita a la columna, que aloja una línea de cada red, y el resto se cubre con \textit{hard blockages} en los canales laterales.
+    \item \textbf{IR drop:} Las SRAM concentran la mayor parte de la corriente, por lo que la disposición en dos filas permite alimentarlas desde un pad en el anillo superior y otro en el inferior (véase Sección \ref{sec:configuracion}).
+    \item \textbf{Espacio en el \textit{core}:} Las macros quedan dentro del \textit{core}. Las filas se colocan a \SI{0.840}{\micro\meter} de los bordes superior e inferior, que es justo el \textit{keepout} vertical. El espacio entre bancos de \SI{4.872}{\micro\meter} es el mínimo que deja separación entre los anillos ME10 de ambas filas, porque así cada anillo sobresale \SI{2.32}{\micro\meter} de su macro y quedan \SI{0.232}{\micro\meter} entre ellos.
+\end{itemize}
+
+\subsection{Ubicación de pines}
+
+Las entradas se colocan en el borde superior y las salidas en el inferior, todas en la capa ME5; los pines de reloj también van en el borde superior, en ME7.
+Con esto, las rutas de entrada a salida atraviesan la columna de lógica de arriba a abajo.
+
+La separación entre pines (10 \textit{tracks} para entradas y salidas) agrupa los pines frente a la columna central.
+Con la separación original las salidas se extendían a lo largo de casi todo el borde y la ruta hacia \texttt{flash\_hsel} recorría unos \SI{180}{\micro\meter} hasta la esquina, mientras que ahora las rutas \texttt{in2out} más largas (cuyo presupuesto es el \SI{10}{\percent} del período) son más cortas.
+
+\subsection{Alternativas descartadas}
+
+La Tabla \ref{tab:alternativas_floorplan} resume los \textit{floorplans} alternativos que se probaron y no funcionaron, junto con el diseño final.
+Todos buscaban un \textit{core} más pequeño o una utilización mayor que la del diseño final, pero ninguno cerró con menos de 80 violaciones DRC.
+
+\begin{table}[htb]
+    \centering
+    \begin{tblr}{
+        width = \linewidth,
+        colspec = {X[3.0,l] X[1.8,c] X[1.2,c] X[0.8,c]},
+        row{2-Z} = {rowsep=2pt},
+    }
+        \toprule
+        Alternativa & \textit{Core} (\si{\micro\meter}) & Utilización (\si{\percent}) & DRC \\
+        \midrule
+        Franjas de lógica de \SI{3}{\micro\meter} a \SI{8}{\micro\meter} entre las SRAM & 180.5$\times$153.6 & 43.25 & 4833 \\
+        Lógica en un canal horizontal entre las dos filas de SRAM & 185.040$\times$161.112 & 42.47 & 226 \\
+        Columna de lógica de \SI{17.016}{\micro\meter} & 185.400$\times$150.024 & 53.55 & 1066 \\
+        Columna de lógica de \SI{15.504}{\micro\meter} & 185.184$\times$153.048 & 57.34 & 2314 \\
+        Hueco entre bancos de \SI{3.36}{\micro\meter} & 188.184$\times$151.368 & 54.96 & 484 \\
+        SRAM a una fila de celdas del borde del \textit{core} & 185.928$\times$148.680 & --- & 90 \\
+        \textit{Core} compacto sin pistas en la columna de lógica & 186.408$\times$147.000 & 60.65 & 1646 \\
+        \midrule
+        \textbf{Final} & \textbf{186.888}$\times$\textbf{150.024} & \textbf{49.80} & \textbf{11} \\
+        \bottomrule
+    \end{tblr}
+    \caption{Alternativas de \textit{floorplan} que no funcionaron frente al diseño final.}
+    \label{tab:alternativas_floorplan}
+\end{table}
+
+La primera alternativa dejó 2675 y 2568 celdas sin VDD y VSS, esto porque quedaron fuera de la columna alineada con las líneas ME1 y las franjas de lógica caen en el halo de las SRAM.
+La de lógica en un canal horizontal no cerró el enrutamiento y dejó dos violaciones de \textit{setup}, y la de SRAM a una fila del borde también dejó violaciones de \textit{setup}.
+Las demás ofrecen más utilización, pero al angostar la columna, juntar los bancos o compactar el \textit{core}, los DRC superan el límite de 80 (véase Sección \ref{sec:exp_6}).
+Por eso se mantuvo el \textit{core} de $186.888 \times \SI{150.024}{\micro\meter}$, que fue la configuración más pequeña que cerró con menos de 80 DRC.

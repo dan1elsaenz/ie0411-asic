@@ -1,0 +1,64 @@
+% =============================================================================
+% 2_flujo_base.tex
+% =============================================================================
+
+\section{Flujo de referencia y \textit{baseline}}
+\label{sec:flujo_base}
+
+El primer paso fue ejecutar el flujo completo con los scripts y la configuración brindados por el profesor, sin modificarlos.
+Los resultados de esa corrida son el \textit{baseline} contra el que se comparan todos los experimentos.
+El período de reloj de esta configuración es de $\SI{20}{\nano\second}$.
+
+\subsection{Métricas del \textit{baseline}}
+
+La Tabla \ref{tab:baseline} compara las métricas del flujo de referencia con las especificaciones mínimas.
+
+\begin{table}[htb]
+    \centering
+    \begin{tblr}{
+        colspec = {lccc},
+        row{2-Z} = {rowsep=2pt},
+    }
+        \toprule
+        Métrica & \textit{Baseline} & Requerimiento & Cumple \\
+        \midrule
+        Violaciones de \textit{hold}            & $245$     & $0$        & No \\
+        Violaciones de \textit{setup}           & $0$       & $0$        & Sí \\
+        SRAM correctamente implementadas        & $8$       & $8$        & Sí \\
+        IR drop VDD (\si{\milli\volt})          & $24.362$  & $< 20$     & No \\
+        IR drop VSS (\si{\milli\volt})          & $24.386$  & $< 20$     & No \\
+        Utilización (\si{\percent})                        & $2.17$    & $> 35$     & No \\
+        Consumo de potencia (\si{\milli\watt})  & $2.9$     & $\leq 15$  & Sí \\
+        Período del reloj (\si{\nano\second})   & $20$      & $< 7.5$    & No \\
+        Violaciones de enrutamiento             & $47$      & $< 80$     & Sí \\
+        \bottomrule
+    \end{tblr}
+    \caption{Métricas del flujo de referencia.}
+    \label{tab:baseline}
+\end{table}
+
+Los valores que apoyan esta tabla son los siguientes.
+Las $245$ violaciones de \textit{hold} se dividen en $181$ en \texttt{func\_fast} y $64$ en \texttt{func\_tt}.
+El \textit{core} mide $330 \times \SI{290.3}{\micro\meter}$ y tiene un área de $\SI{95800}{\micro\meter\squared}$, de los cuales las macros y los \textit{keepouts} ocupan $\SI{24271}{\micro\meter\squared}$ y las celdas estándar $\SI{1552}{\micro\meter\squared}$.
+La potencia total es de $\SI{2.9}{\milli\watt}$, de los cuales $\SI{2.5}{\milli\watt}$ (\SI{86}{\percent}) corresponden a \texttt{u\_data\_sram}.
+El \textit{routing} termina con $47$ violaciones de DRC y $0$ redes abiertas.
+La Figura \ref{fig:baseline_final} muestra el \textit{layout} final del \textit{baseline}.
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.8\textwidth]{images/baseline/baseline.png}
+    \caption{\textit{Layout} final del \textit{baseline} tras el ECO.}
+    \label{fig:baseline_final}
+\end{figure}
+
+\subsection{Oportunidades identificadas}
+
+A partir de estos resultados se identificaron los siguientes aspectos como candidatos de mejora.
+
+\begin{itemize}
+    \item \textbf{Utilización:} El \textit{core} es mucho mayor que el área ocupada, por lo que reducir sus dimensiones y ordenar las SRAM es la mejora de mayor impacto.
+    \item \textbf{Período:} $\SI{20}{\nano\second}$ incumple el requerimiento.
+    \item \textbf{IR drop:} El análisis usa un solo pad por red, por lo que se puede agregar y reubicar pads.
+    \item \textbf{\textit{Hold}:} Las violaciones restantes requieren un análisis aparte.
+    \item \textbf{Potencia:} Las SRAM concentran el \SI{86}{\percent} del consumo y este crecerá al reducir el período.
+\end{itemize}

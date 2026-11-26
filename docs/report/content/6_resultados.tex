@@ -1,0 +1,191 @@
+% =============================================================================
+% 6_resultados.tex
+% =============================================================================
+
+\section{Resultados finales}
+\label{sec:resultados}
+
+\subsection{Cumplimiento de las especificaciones mínimas}
+
+La Tabla \ref{tab:especificaciones} resume las especificaciones mínimas del diseño, el valor obtenido y si se cumple el requerimiento.
+
+\begin{table}[htb]
+    \centering
+    \begin{tblr}{
+        width = \linewidth,
+        colspec = {X[3.1,l] X[1.4,c] X[1.8,c] X[0.8,c]},
+        row{2-Z} = {rowsep=2pt},
+    }
+        \toprule
+        Especificación & Obtenido & Requerimiento & Cumple \\
+        \midrule
+        \# Violaciones de \textit{hold}  & $128$ & $128$ (SRAM) & Sí \\
+        \# Violaciones de \textit{setup} & $0$ & $0$ & Sí \\
+        SRAM macros correctamente implementadas & $8$ & $8$ & Sí \\
+        IR-drop VDD (\texttt{ir\_drop.tcl}) & $\SI{9.161}{\milli\volt}$ & $< \SI{20}{\milli\volt}$ & Sí \\
+        IR-drop VSS (\texttt{ir\_drop.tcl}) & $\SI{9.296}{\milli\volt}$ & $< \SI{20}{\milli\volt}$ & Sí \\
+        Utilización (\texttt{report\_utilization}) & \SI{49.80}{\percent} & $> \SI{35}{\percent}$ & Sí \\
+        Consumo de potencia (\texttt{report\_power}) & \SI{1.50e7}{\nano\watt} & $\leq$ \SI{1.50e7}{\nano\watt} & Sí \\
+        Período del reloj (\texttt{CLOCK\_PERIOD\_NS}) & $\SI{3.835}{\nano\second}$ & $< \SI{7.5}{\nano\second}$ & Sí \\
+        Violaciones de enrutamiento (\texttt{check\_routes}) & $11$ & $< 80$ & Sí \\
+        \bottomrule
+    \end{tblr}
+    \caption{Resumen de especificaciones mínimas del diseño.}
+    \label{tab:especificaciones}
+\end{table}
+
+En términos generales, se cumplen todas las especificaciones.
+Las $128$ violaciones de hold que quedan son arcos internos de las SRAM, de \texttt{CE} a \texttt{O}, con un slack de \SI{-0.02}{\nano\second} que no se puede corregir con celdas externas a la macro.
+La potencia total calculada es de \SI{15.0}{\milli\watt}, que \texttt{report\_power} muestra como \SI{1.50e7}{\nano\watt}.
+El peor slack de setup después de todos los ECO es de \SI{+0.0056}{\nano\second}.
+
+\subsection{Comparación contra el \textit{baseline}}
+
+La Tabla \ref{tab:comparacion_baseline} compara el \textit{baseline} con el diseño final.
+El período, el área y la potencia son las métricas usadas en la competencia.
+
+\begin{table}[htb]
+    \centering
+    \begin{tblr}{
+        colspec = {lccc},
+        row{2-Z} = {rowsep=2pt},
+    }
+        \toprule
+        Métrica & \textit{Baseline} & Final & Cambio \\
+        \midrule
+        Período (\si{\nano\second})                          & 20      & 3.835  & \SI{-80.8}{\percent} \\
+        Área del core (\si{\micro\meter\squared})            & 95\,800 & 28\,038 & \SI{-70.7}{\percent} \\
+        Potencia (\si{\milli\watt})                         & 2.9     & 15.0   & \SI{+416.7}{\percent} \\
+        Utilización (\si{\percent})                      & 2.17    & 49.80  & $+47.63$ \\
+        IR-drop VDD (\si{\milli\volt})                      & 24.362  & 9.161  & \SI{-62.4}{\percent} \\
+        IR-drop VSS (\si{\milli\volt})                      & 24.386  & 9.296  & \SI{-61.9}{\percent} \\
+        Violaciones de \textit{hold}          & 245     & 128    & \SI{-47.8}{\percent} \\
+        Violaciones de enrutamiento           & 47      & 11     & \SI{-76.6}{\percent} \\
+        \bottomrule
+    \end{tblr}
+    \caption{Comparación entre el \textit{baseline} y el diseño final.}
+    \label{tab:comparacion_baseline}
+\end{table}
+
+\subsection{Corrección de timing con el ECO}
+
+La Tabla \ref{tab:eco} resume lo que hizo el ECO de timing (véase Sección \ref{sec:configuracion}) en la configuración final.
+
+\begin{table}[htb]
+    \centering
+    \begin{tblr}{
+        colspec = {lQ[l,wd=6.5cm]Q[l,wd=5cm]},
+        row{2-Z} = {rowsep=2pt},
+    }
+        \toprule
+        Etapa & Celdas modificadas & Efecto \\
+        \midrule
+        \textit{Setup}                         & $300$ celdas a RVT                                        & Peor \textit{slack} de $\SI{-0.0013}{\nano\second}$ a $\SI{+0.0060}{\nano\second}$ \\
+        \textit{Hold}                          & $133$ celdas \texttt{DELL\_25} y $6$ cambios de tensión eléctrica de umbral & Endpoints que violan de $155$ a $66$ \\
+        \textit{Hold} tras \textit{setup}      & $1$ celda \texttt{DELL\_25} y $3$ cambios de tensión eléctrica de umbral    & Endpoints que violan de $66$ a $64$ \\
+        Ajuste fino                            & No se ejecutó                                             & Sin \textit{setup} negativo \\
+        \bottomrule
+    \end{tblr}
+    \caption{Cambios del ECO en la configuración final.}
+    \label{tab:eco}
+\end{table}
+
+Al terminar, el peor \textit{slack} de \textit{setup} es de $\SI{+0.0056}{\nano\second}$ y no quedan violaciones de ese tipo.
+Los $64$ endpoints de \textit{hold} restantes son rutas internas de las SRAM y como violan en dos escenarios suman las $128$ violaciones del reporte.
+Su \textit{slack} es de $\SI{-0.021}{\nano\second}$ y se debe al retardo interno de la macro.
+Entonces, como indicó el profesor, esas violaciones no pueden corregirse con celdas de retardo y son las que la rúbrica admite.
+
+\subsection{Evidencia del diseño final}
+
+El \textit{layout} final (véase Figura \ref{fig:core_reglas}) muestra las ocho SRAM en dos filas de cuatro, separadas por la columna central de lógica de \SI{18.504}{\micro\meter}, dentro de un core de $186.888 \times \SI{150.024}{\micro\meter}$.
+Los pines de entrada y salida quedan en los bordes superior e inferior.
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.8\textwidth]{images/final/core_reglas.png}
+    \caption{\textit{Layout} final del diseño con las dimensiones del \textit{core}.}
+    \label{fig:core_reglas}
+\end{figure}
+
+Los mapas de IR-drop (véase Figura \ref{fig:ir_drop}) se calculan con los cuatro pads virtuales (dos por red) a \SI{0.75}{\volt} y un presupuesto de \SI{10}{\milli\watt}.
+La escala de colores va de 0 al máximo de cada red, \SI{9.161}{\milli\volt} en VDD y \SI{9.296}{\milli\volt} en VSS, menos de la mitad del límite de \SI{20}{\milli\volt} y la leyenda de la figura indica cuántos nodos caen en cada intervalo.
+La caída es menor cerca de los pads, al centro de los bordes superior e inferior, y mayor en las SRAM de los extremos laterales, las más alejadas de ellos, que concentran cerca del \SI{93}{\percent} de la corriente.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}{\textwidth}
+        \centering
+        \includegraphics[height=7.2cm]{images/final/ir_drop_vdd.png}%
+        \includegraphics[height=7.2cm]{images/final/ir_drop_vdd_escala.png}
+        \caption{VDD.}
+    \end{subfigure}
+
+    \vspace{0.5em}
+    \begin{subfigure}{\textwidth}
+        \centering
+        \includegraphics[height=7.2cm]{images/final/ir_drop_vss.png}%
+        \includegraphics[height=7.2cm]{images/final/ir_drop_vss_escala.png}
+        \caption{VSS.}
+    \end{subfigure}
+    \caption{Mapas de IR-drop del diseño final con su respectiva leyenda.}
+    \label{fig:ir_drop}
+\end{figure}
+
+El análisis de electromigración (véase Figura \ref{fig:electromigracion}) se hizo sobre la misma red de alimentación y con el mismo presupuesto de potencia, y el mapa muestra la capa MEI.
+La escala de colores va de 0 al máximo de cada red, \num{7.118} en VDD y \num{3.295} en VSS, y casi todos los nodos quedan en el intervalo más bajo de la escala, mientras que los valores más altos se concentran en unos pocos puntos.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}{\textwidth}
+        \centering
+        \includegraphics[height=7.2cm]{images/final/electromigracion_vdd.png}%
+        \includegraphics[height=7.2cm]{images/final/electromigracion_vdd_escala.png}
+        \caption{VDD.}
+    \end{subfigure}
+
+    \vspace{0.5em}
+    \begin{subfigure}{\textwidth}
+        \centering
+        \includegraphics[height=7.2cm]{images/final/electromigracion_vss.png}%
+        \includegraphics[height=7.2cm]{images/final/electromigracion_vss_escala.png}
+        \caption{VSS.}
+    \end{subfigure}
+    \caption{Mapas de electromigración del diseño final con su respectiva leyenda.}
+    \label{fig:electromigracion}
+\end{figure}
+
+Las rutas críticas (véase Figura \ref{fig:timing}) muestran el origen de las dos limitaciones de temporización.
+La ruta crítica de setup va de un pin de entrada en el borde superior a un pin de salida en el borde inferior, atravesando la columna de lógica, con un slack de \SI{+0.0056}{\nano\second}.
+La de hold sale en una SRAM de la fila superior y corresponde a los arcos internos \texttt{CE} a \texttt{O} de las macros, los únicos hold que quedan.
+
+\begin{figure}[htb]
+    \centering
+    \begin{subfigure}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{images/final/timing_setup.png}
+        \caption{\textit{Setup}.}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{images/final/timing_hold.png}
+        \caption{\textit{Hold}.}
+    \end{subfigure}
+    \caption{Ruta crítica de \textit{setup} y de \textit{hold} del diseño final.}
+    \label{fig:timing}
+\end{figure}
+
+\subsection{Compromisos entre métricas}
+
+\textbf{Período y potencia:}
+Es el compromiso dominante.
+Las SRAM consumen cerca del \SI{86}{\percent} de la potencia, de modo que esta es casi proporcional a la frecuencia.
+Reducir el período \SI{80.8}{\percent} multiplicó la frecuencia y la potencia por 5.2, de ahí el aumento de \SI{416.7}{\percent}.
+Por eso el período mínimo lo fija el límite de potencia y no el timing (véase Sección \ref{sec:exp_7}).
+
+\textbf{Área y enrutabilidad:}
+Reducir el área sube la utilización y acorta los cables, pero reduce el espacio de enrutamiento entre las macros.
+El límite se alcanzó con la columna de lógica de \SI{18.504}{\micro\meter} (véase Sección \ref{sec:exp_6}).
+
+\textbf{Integridad de potencia y temporización:}
+El segundo par de pads redujo el IR-drop a la mitad (véase Sección \ref{sec:exp_3}), y el ECO de \textit{setup} y de \textit{hold} permitió el período más bajo sin modificar la colocación (véanse Secciones \ref{sec:exp_4} y \ref{sec:exp_5}).

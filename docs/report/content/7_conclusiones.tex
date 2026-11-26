@@ -1,0 +1,35 @@
+% =============================================================================
+% 7_conclusiones.tex
+% =============================================================================
+
+\section{Conclusiones}
+\label{sec:conclusiones}
+
+El diseño final cumple todas las especificaciones mínimas.
+Las 128 violaciones de \textit{hold} que quedan son arcos internos de las SRAM que no pueden corregirse desde fuera de la macro.
+Respecto al \textit{baseline}, el período bajó \SI{80.8}{\percent}, el área del core \SI{70.7}{\percent}, el IR-drop cerca de \SI{62}{\percent} y los DRC \SI{76.6}{\percent}, mientras que la utilización pasó de 2.17 a \SI{49.80}{\percent}.
+El costo fue la potencia, que aumentó \SI{416.7}{\percent} (de \SI{2.9}{\milli\watt} a \SI{15.0}{\milli\watt}) al multiplicarse la frecuencia por $5.2$.
+
+Las decisiones de mayor impacto fueron cinco:
+\begin{enumerate}
+    \item \textbf{Orden del \textit{floorplan}:} Corregir el core y fijar las SRAM manualmente, junto con la columna central de lógica y sus \textit{hard blockages}.
+    \item \textbf{Alimentación:} El segundo par de pads virtuales redujo el IR-drop de \SI{20.721}{\milli\volt} y \SI{19.017}{\milli\volt} a \SI{10.428}{\milli\volt} y \SI{9.653}{\milli\volt}.
+    \item \textbf{ECO de \textit{setup}:} El ECO de setup, con cambio de Vt y aumento de tamaño de celdas, llevó el WNS de \SI{-0.0013}{\nano\second} a \SI{+0.0056}{\nano\second} y permitió el período más bajo sin tocar la colocación.
+    \item \textbf{Compactación del \textit{floorplan}:} La compactación del floorplan redujo el core \SI{5.8}{\percent} adicional y subió la utilización de 43.8 a \SI{49.8}{\percent} sin pasar de 11 DRC.
+    \item \textbf{Período:} Como las SRAM consumen cerca del \SI{86}{\percent} de la potencia y la energía por ciclo es casi constante, el período lo fija el límite de potencia: \SI{3.835}{\nano\second} es el menor que cumple.
+\end{enumerate}
+
+\subsection{Limitaciones}
+
+\begin{itemize}
+    \item \textbf{Violaciones de \textit{hold} de las SRAM:} Quedan 128 arcos internos de \texttt{CE} a \texttt{O}, con un slack de \SI{-0.02}{\nano\second}.
+    \item \textbf{Período limitado por la potencia:} El período mínimo compatible con el límite de \SI{1.50e7}{\nano\watt} es de \SI{3.835}{\nano\second}.
+    \item \textbf{Alcance del análisis de IR-drop:} Se calculó con pads virtuales y un presupuesto fijo de \SI{10}{\milli\watt}, menor que los \SI{15}{\milli\watt} de consumo del diseño final, por lo que no es una medición con el consumo real.
+\end{itemize}
+
+\subsection{Posibles mejoras}
+
+\begin{itemize}
+    \item \textbf{Repetir el IR-drop con el consumo real.} Ejecutar el análisis con el presupuesto de \SI{15}{\milli\watt} para confirmar el margen frente a los \SI{20}{\milli\volt}.
+    \item \textbf{Revisar el arco de las SRAM.} Consultar la documentación de la macro para confirmar si el arco \texttt{CE} a \texttt{O} permite otro tratamiento o si existe una variante con mayor retardo de reloj a salida, puesto que es el único requisito que no puede corregirse con ECO.
+\end{itemize}

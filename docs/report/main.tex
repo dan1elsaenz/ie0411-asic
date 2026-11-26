@@ -1,0 +1,54 @@
+% =============================================================================
+% main.tex
+% =============================================================================
+
+\documentclass[12pt,letterpaper]{reporte}
+
+% Referencias bibliográficas
+\addbibresource{references.bib}
+
+% Información
+\courseinitials{IE-0411}
+\coursename{Diseño VLSI}
+\coursegroup{1}
+\faculty{Escuela de Ingeniería Eléctrica}
+\university{Universidad de Costa Rica}
+\addprofessor{Ing. Erick Carvajal Barboza, Ph.D.}
+\title{Proyecto}
+\subtitle{Implementación Física de un Sistema Dual-Core Cortex-M0}
+\DTMsavedate{deadline}{2026-11-26}
+
+% Autores
+\addauthor{Daniel Sáenz Obando}{C37099}{daniel.saenzobando@ucr.ac.cr}
+\addauthor{Brandon Jiménez Campos}{C33972}{brandon.jimenezcampos@ucr.ac.cr}
+\addauthor{Luis Diego Ramírez Leitón}{C36421}{luis.ramirezleiton@ucr.ac.cr}
+\addauthor{Jose Manuel Solís Quesada}{C27645}{josemanuel.solis@ucr.ac.cr}
+
+%%
+% Inicio del documento
+%%
+\begin{document}
+
+% Portada
+\maketitle
+\newpage
+
+% Tabla de contenidos
+\tableofcontents
+\newpage
+
+% Contenidos
+\input{content/1_introduccion}
+\input{content/2_flujo_base}
+\input{content/3_configuracion}
+\input{content/4_floorplan}
+\input{content/5_experimentos}
+\input{content/6_resultados}
+\input{content/7_conclusiones}
+\input{content/8_labores}
+\newpage
+
+% Referencias
+% \printbibliography[heading=bibintoc]
+
+\end{document}

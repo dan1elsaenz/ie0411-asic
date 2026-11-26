@@ -1,0 +1,34 @@
+% =============================================================================
+% 1_introduccion.tex
+% =============================================================================
+
+\section{Introducción} \label{sec:introduccion}
+
+Este proyecto consiste en la síntesis lógica y la implementación física, desde RTL hasta GDSII, de un sistema basado en dos procesadores Arm Cortex-M0 y periféricos del Arm Cortex-M System Design Kit (CMSDK).
+El diseño se implementa en la tecnología SAED05 con Synopsys Design Compiler (DC) para la síntesis e IC Compiler II (ICC2) para el diseño físico.
+Además, incluye $8$ macros SRAM \texttt{MEMIP1RW512x8} de la biblioteca SAED05, organizados en dos bancos de $32$ bits, que se tratan como macros físicos durante el flujo.
+
+El RTL y la configuración funcional fueron brindados por el profesor y no se modificaron.
+Por lo tanto, el trabajo se limita a las decisiones de síntesis e implementación física.
+
+El objetivo es completar el flujo con un diseño que cumpla las especificaciones mínimas de temporización, integridad de la red de potencia, utilización y calidad física, así como que mejore el período, el área y la potencia del \textit{baseline} brindado por el profesor.
+
+\subsection{Etapas del flujo}
+
+El flujo se divide en dos herramientas.
+El script \texttt{dc.tcl} lee el RTL, lo sintetiza con \texttt{compile\_ultra} en la esquina típica (TT) y genera la \textit{netlist} y las restricciones de temporización que recibe ICC2.
+
+El script \texttt{icc.tcl} ejecuta las siguientes etapas en orden:
+\begin{enumerate}
+    \item Importación de la \textit{netlist}, las bibliotecas y los parásitos, y creación de los escenarios de temporización.
+    \item \textit{Floorplan} (\texttt{floorplan.tcl}): dimensiones del \textit{core}, ubicación de las macros SRAM y de los pines.
+    \item \textit{Power planning} (\texttt{powerplan.tcl}): \textit{power ring} y grid de alimentación.
+    \item \textit{Placement} de las celdas estándar (\texttt{placement.tcl}).
+    \item Síntesis del árbol de reloj (\texttt{cts.tcl}).
+    \item \textit{Routing} (\texttt{routing.tcl}).
+    \item ECO para corregir las violaciones restantes (\texttt{eco.tcl}).
+\end{enumerate}
+
+La optimización y el reporte se hacen en tres escenarios: \texttt{func\_tt} (TT), \texttt{func\_fast} (FF) y \texttt{func\_slow} (SS).
+Además, cada etapa guarda un \textit{checkpoint} con \texttt{save\_block}, lo que permite repetir solo las etapas posteriores al probar un cambio.
+El análisis de IR drop (\texttt{ir\_drop.tcl}) no forma parte del flujo y se ejecuta sobre un \textit{checkpoint} terminado.
