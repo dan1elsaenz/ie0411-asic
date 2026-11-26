@@ -443,6 +443,11 @@ redirect -file ${REPORTS_DIR}/${DESIGN_NAME}.power_detail.rpt {
     report_power -nosplit -hier -significant_digits 4
 }
 
+# Potencia por grupo, con el árbol de reloj aparte
+redirect -file ${REPORTS_DIR}/${DESIGN_NAME}.power_groups.rpt {
+    report_power -nosplit -significant_digits 4
+}
+
 
 ##########################################################################################
 # GDSII STREAM-OUT

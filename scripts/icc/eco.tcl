@@ -519,7 +519,7 @@ proc eco_hold_insert {objs lib_cell_name errors_var} {
     # La celda queda justo antes del endpoint
     if {[catch {insert_buffer $objs -lib_cell $lib_cell} err]} {
         lappend errors "$lib_cell_name: $err"
-        puts "CI_WARNING: ECO de hold falló al insertar $lib_cell_name: $err"
+        puts "WARNING: ECO de hold falló al insertar $lib_cell_name: $err"
         return 0
     }
     return [sizeof_collection $objs]
@@ -876,7 +876,7 @@ eco_header $eco_rpt "ECO de timing"
 
 if {[catch {eco_setup_run $eco_rpt Setup} eco_msg]} {
     puts $eco_rpt "ERROR: $eco_msg"
-    puts "CI_WARNING: ECO de setup falló: $eco_msg"
+    puts "WARNING: ECO de setup falló: $eco_msg"
 }
 
 
@@ -886,7 +886,7 @@ if {[catch {eco_setup_run $eco_rpt Setup} eco_msg]} {
 
 if {[catch {eco_hold_run $eco_rpt Hold} eco_msg]} {
     puts $eco_rpt "ERROR: $eco_msg"
-    puts "CI_WARNING: ECO de hold falló: $eco_msg"
+    puts "WARNING: ECO de hold falló: $eco_msg"
 }
 
 
@@ -900,7 +900,7 @@ if {[catch {
     if {[eco_worst_slack max] < 0} { eco_setup_run $eco_rpt "Setup tras hold" }
 } eco_msg]} {
     puts $eco_rpt "ERROR: $eco_msg"
-    puts "CI_WARNING: ECO de setup tras hold falló: $eco_msg"
+    puts "WARNING: ECO de setup tras hold falló: $eco_msg"
 }
 
 
@@ -914,7 +914,7 @@ if {[catch {
     if {[eco_hold_pending] > 0} { eco_hold_run $eco_rpt "Hold tras setup" }
 } eco_msg]} {
     puts $eco_rpt "ERROR: $eco_msg"
-    puts "CI_WARNING: ECO de hold tras setup falló: $eco_msg"
+    puts "WARNING: ECO de hold tras setup falló: $eco_msg"
 }
 
 
@@ -928,7 +928,7 @@ if {[catch {
     if {[eco_worst_slack max] < 0} { eco_fine_run $eco_rpt "Ajuste fino de setup" }
 } eco_msg]} {
     puts $eco_rpt "ERROR: $eco_msg"
-    puts "CI_WARNING: ajuste fino de setup falló: $eco_msg"
+    puts "WARNING: ajuste fino de setup falló: $eco_msg"
 }
 
 
@@ -941,7 +941,7 @@ if {[catch {
     eco_qor $eco_rpt
 } eco_msg]} {
     puts $eco_rpt "ERROR: $eco_msg"
-    puts "CI_WARNING: resumen del ECO falló: $eco_msg"
+    puts "WARNING: resumen del ECO falló: $eco_msg"
 }
 
 close $eco_rpt
@@ -967,5 +967,5 @@ if {[catch {
             -nosplit
     }
 } eco_msg]} {
-    puts "CI_WARNING: reporte de rutas de hold falló: $eco_msg"
+    puts "WARNING: reporte de rutas de hold falló: $eco_msg"
 }
