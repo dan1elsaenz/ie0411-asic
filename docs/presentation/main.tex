@@ -1,0 +1,45 @@
+% =============================================================================
+% main.tex
+% =============================================================================
+
+\documentclass{presentacion}
+
+\input{config.tex}
+
+% Referencias bibliográficas
+\addbibresource{references.bib}
+
+\university{IE0411 – Diseño VLSI}
+\faculty{Escuela de Ingeniería Eléctrica}
+\DTMsavedate{fecha}{2026-11-26} % YYYY-MM-DD
+
+\title{Implementación Física de un Sistema Dual-Core Cortex-M0}
+\subtitle{Proyecto ASIC}
+\date{\DTMusedate{fecha}}
+
+% Autores
+\addauthor{Daniel Sáenz Obando}
+\addauthor{Brandon Jiménez Campos}
+\addauthor{Luis Diego Ramírez Leitón}
+\addauthor{Jose Manuel Solís Quesada}
+
+%%
+% Inicio del documento
+%%
+\begin{document}
+
+% Portada
+\begin{frame}[plain,noframenumbering]
+  \titlepage
+\end{frame}
+
+% Contenido
+\input{content/contenido}
+
+% Referencias
+% \begin{frame}[allowframebreaks]{Referencias}
+%   \printbibliography[heading=none]
+% \end{frame}
+
+
+\end{document}

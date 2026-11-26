@@ -1,0 +1,22 @@
+% =============================================================================
+% config.tex
+% =============================================================================
+
+
+% Bibliotecas de TikZ
+\usetikzlibrary{shapes.geometric, calc}
+\usepackage{booktabs}
+\usepackage{array} % Opcional, mejora el espaciado
+
+% Leyendas centradas
+\setbeamertemplate{caption}{%
+  \centering
+  {%
+    \usebeamercolor[fg]{caption name}%
+    \usebeamerfont*{caption name}%
+    \insertcaptionname
+    \usebeamertemplate{caption label separator}%
+  }%
+  \insertcaption\par
+}
+\setbeamerfont{caption}{size=\scriptsize}

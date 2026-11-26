@@ -1,0 +1,404 @@
+% =============================================================================
+% 1_problema.tex
+% =============================================================================
+
+\subsection{Problema}
+
+\begin{frame}{Introducción}
+\begin{itemize}
+    \item Completar el flujo de síntesis e implementación física de un sistema con dos Cortex-M0 y 8 macros SRAM.
+    \item Cumplir las especificaciones mínimas de temporización, integridad de la red de potencia, utilización y calidad física.
+    \item Obtener el período de reloj más bajo posible para este diseño.
+    \item Obtener el área más pequeña como segundo criterio de optimización.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Especificaciones mínimas}
+\begin{table}[htb]
+    \centering
+    \footnotesize % Al tener solo 2 columnas puedes usar \footnotesize o \small sin problema
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{lc}
+        \toprule
+        Métrica & Requerimiento \\
+        \midrule
+        Violaciones de \textit{hold}            & $0$ \\
+        Violaciones de \textit{setup}           & $0$ \\
+        SRAM correctamente implementadas        & $8$ \\
+        IR drop VDD (\si{\milli\volt})          & $< 20$ \\
+        IR drop VSS (\si{\milli\volt})          & $< 20$ \\
+        Utilización (\%)                        & $> 35$ \\
+        Consumo de potencia (\si{\milli\watt})  & $\leq 15$ \\
+        Período del reloj (\si{\nano\second})   & $< 7.5$ \\
+        Violaciones de enrutamiento             & $< 80$ \\
+        \bottomrule
+    \end{tabular}
+    \caption{Requerimientos del diseño.}
+    \label{tab:requerimientos}
+\end{table}
+\end{frame}
+
+
+\begin{frame}{Estado inicial del diseño}
+\begin{columns}[c]
+  \begin{column}{0.58\textwidth}
+\begin{table}[htb]
+    \centering
+    \tiny
+    \renewcommand{\arraystretch}{1.2} % Equivale al espaciado entre filas
+    \begin{tabular}{lccc}
+        \toprule
+        Métrica & \textit{Baseline} & Requerimiento & Cumple \\
+        \midrule
+        Violaciones de \textit{hold}            & $245$     & $0$        & No \\
+        Violaciones de \textit{setup}           & $0$       & $0$        & Sí \\
+        SRAM correctamente implementadas        & $8$       & $8$        & Sí \\
+        IR drop VDD (\si{\milli\volt})          & $24.362$  & $< 20$     & No \\
+        IR drop VSS (\si{\milli\volt})          & $24.386$  & $< 20$     & No \\
+        Utilización (\%)                        & $2.17$    & $> 35$     & No \\
+        Consumo de potencia (\si{\milli\watt})  & $2.91$    & $\leq 15$  & Sí \\
+        Período del reloj (\si{\nano\second})   & $20$      & $< 7.5$    & No \\
+        Violaciones de enrutamiento             & $47$      & $< 80$     & Sí \\
+        \bottomrule
+    \end{tabular}
+    \caption{Métricas del flujo de referencia.}
+    \label{tab:baseline}
+\end{table}
+  \end{column}
+  \begin{column}{0.4\textwidth}
+    \centering
+    \includegraphics[width=\textwidth,height=0.7\textheight,keepaspectratio]{images/001.png}\\
+    {\scriptsize \textit{Floorplan} del \textit{baseline}.}
+  \end{column}
+\end{columns}
+\end{frame}
+
+
+
+\subsection{Solución}
+\begin{frame}{Archivos del proyecto}
+\begin{itemize}
+    \item Archivos modificados
+        \begin{itemize}
+        \item \texttt{project\_config.tcl}
+        \item \texttt{floorplan.tcl}
+        \item \texttt{ir\_drop.tcl}
+        \item \texttt{eco.tcl}
+    \end{itemize}
+    \item Archivos no modificados
+        \begin{itemize}
+        \item \texttt{common\_setup.tcl}
+        \item \texttt{dc.tcl}
+        \item \texttt{icc.tcl}
+        \item \texttt{powerplan.tcl}
+        \item \texttt{placement.tcl}
+        \item \texttt{cts.tcl}
+        \item \texttt{routing.tcl}
+    \end{itemize}
+\end{itemize}
+
+
+\end{frame}
+
+\begin{frame}{\texttt{project\_config.tcl}}
+  \footnotesize % Reduce ligeramente el texto para dar espacio a las imágenes
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textcolor{AzulUCR}{\textbf{Cambios:}}
+      \begin{itemize}
+        \item Modificación del clock:
+        \begin{itemize}
+            \item $5\text{ ns}$ 
+            \item $4\text{ ns}$ 
+            \item $3.9\text{ ns}$ 
+            \item $3.868\text{ ns}$
+            \item $3.835\text{ ns}$
+        \end{itemize}
+        \item Tamaños del core ($\mu\text{m}$):
+        \begin{itemize}
+            \item $193.872 \times 153.552$ 
+            \item $ 191.496 \times 153.048$
+            \item $190.992 \times 152.880$ 
+            \item $188.184 \times 151.368$
+            \item $186.888 \times 150.024$
+        \end{itemize}
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textcolor{AzulUCR}{\textbf{Resultado final:}}
+      \begin{itemize}
+        \item Clock de $3.835\text{ ns}$
+        \item Tamaño de $186.888 \times 150.024\,\mu\text{m}$
+        \item Área de $28037.68\,\mu\text{m}^2$
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{$floorplan.tcl$}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textcolor{AzulUCR}{\textbf{Cambios:}}
+      \begin{itemize}
+    \item Diferentes formas de colocar las SRAM:
+    \begin{itemize}
+        \item 2 filas verticales de 4 SRAM cada una
+        \item 2 filas horizontales de 4 SRAM cada una
+        \item Grupos de 2 SRAM en cada esquina
+    \end{itemize}
+    \item Hard placement blockages.
+    \item Espaciado entre los pines IO de 10 pistas.
+    \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textcolor{AzulUCR}{\textbf{Resultado final:}}
+      \begin{itemize}
+        \item Grupos de 2 SRAM en cada esquina
+        \item Hard Placement blockages
+        \item Menos espacio entre pines IO
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[t]{Floorplan Final}
+\centering
+\vspace{-0.9cm}
+\def\fpfont{\small}
+\resizebox{!}{0.92\textheight}{\input{images/floorplan_tikz}}
+\end{frame}
+
+\begin{frame}{Características}
+\centering
+
+% --- Cifras principales ---
+\begin{columns}[T]
+    \begin{column}{0.24\textwidth}
+        \centering
+        {\Huge\bfseries\color{structure} 49.8\,\%}\\[2pt]
+        {\footnotesize Utilización}\\
+        {\tiny mínimo 35\,\%}
+    \end{column}
+    \begin{column}{0.24\textwidth}
+        \centering
+        {\Huge\bfseries\color{structure} 28\,038}\\[2pt]
+        {\footnotesize $\mu$m$^2$ de \textit{core}}\\
+        {\tiny 186.9 $\times$ 150.0 $\mu$m}
+    \end{column}
+    \begin{column}{0.24\textwidth}
+        \centering
+        {\Huge\bfseries\color{structure} 82\,\%}\\[2pt]
+        {\footnotesize del \textit{core} en SRAM}\\
+        {\tiny 8 macros fijas}
+    \end{column}
+    \begin{column}{0.24\textwidth}
+        \centering
+        {\Huge\bfseries\color{structure} 18.5}\\[2pt]
+        {\footnotesize $\mu$m de columna de lógica}\\
+        {\tiny entre los dos grupos de SRAM}
+    \end{column}
+\end{columns}
+
+\vspace{1.5em}
+
+% --- Claves del diseño ---
+\begin{columns}[T]
+    \begin{column}{0.9\textwidth}
+        \small
+        \begin{itemize}
+            \item[\color{structure}$\blacktriangleright$] \textbf{Columna central:} concentra toda la lógica, alineada con VDD/VSS
+            \item[\color{structure}$\blacktriangleright$] \textbf{\textit{Hard blockages}} en canales y bordes: ninguna celda queda sin alimentación
+            \item[\color{structure}$\blacktriangleright$] \textbf{SRAM en MY/R0:} pines de las macros orientados hacia la columna
+            \item[\color{structure}$\blacktriangleright$] \textbf{Pines de E/S agrupados} frente a la columna
+        \end{itemize}
+    \end{column}
+\end{columns}
+
+\end{frame}
+
+\begin{frame}{$ir\_drop.tcl$}
+      \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textcolor{AzulUCR}{\textbf{Cambios:}}
+      \begin{itemize}
+    \item Se colocó un segundo virtual pad
+    \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textcolor{AzulUCR}{\textbf{Resultado final:}}
+      \begin{itemize}
+        \item Reducción del IR Drop
+      \end{itemize}
+    \end{column}
+  \end{columns}
+    \vspace{0.35cm}
+    % --- IMÁGENES EN DOS COLUMNAS (SIN SUBFIGURE) ---
+  \begin{columns}[c]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \includegraphics[height=3cm]{images/002.png}%
+      \includegraphics[height=3cm]{images/003.png} \\
+      {\scriptsize \textbf{(a)} VDD.}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \includegraphics[height=3cm]{images/004.png}%
+      \includegraphics[height=3cm]{images/005.png} \\
+      {\scriptsize \textbf{(b)} VSS.}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.15cm}
+  \centering
+  {\scriptsize \textcolor{AzulUCR}{Figura:} Mapas de IR-drop del diseño final con su respectiva leyenda.}
+\end{frame}
+
+\begin{frame}{$eco.tcl$}
+\centering
+\footnotesize
+\begin{tikzpicture}[
+    box/.style={draw=AzulUCR, rounded corners=2pt, align=center, minimum height=0.9cm, inner sep=3pt, text width=1.95cm, font=\scriptsize},
+    opt/.style={box, dashed},
+    arr/.style={-stealth, thick, AzulUCR}
+]
+  \node[box] (s)  {\textit{Setup}};
+  \node[box, right=0.35cm of s]  (h)  {\textit{Hold}};
+  \node[opt, right=0.35cm of h]  (sh) {\textit{Setup} tras \textit{hold}};
+  \node[opt, right=0.35cm of sh] (hs) {\textit{Hold} tras \textit{setup}};
+  \node[opt, right=0.35cm of hs] (af) {Ajuste fino};
+  \draw[arr] (s) -- (h);
+  \draw[arr] (h) -- (sh);
+  \draw[arr] (sh) -- (hs);
+  \draw[arr] (hs) -- (af);
+\end{tikzpicture}
+
+\vspace{0.4cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \raggedright
+    \textcolor{AzulUCR}{\textbf{\textit{Setup}}}
+    \begin{itemize}
+      \item Rutas con \textit{slack} $< 0.01$ ns (5 peores por \textit{endpoint}).
+      \item Celdas SHT/HVT pasan a RVT (hasta 4 pasadas).
+      \item Celdas X1 con 8 cargas o más pasan a X2.
+    \end{itemize}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \raggedright
+    \textcolor{AzulUCR}{\textbf{\textit{Hold}}}
+    \begin{itemize}
+      \item Peor ruta de cada \textit{endpoint} que viola; se omiten las rutas internas de SRAM.
+      \item Celda \texttt{DELL\_25} justo antes del \textit{endpoint} si tiene $\geq 0.15$ ns de margen de \textit{setup} (hasta 3 rondas).
+      \item Sin margen: se cambia el umbral de una celda de la ruta y se revierte si empeora el \textit{setup}.
+    \end{itemize}
+  \end{column}
+\end{columns}
+
+\vspace{0.4cm}
+\scriptsize
+\textcolor{AzulUCR}{\textbf{Tras cada modificación:}} legalizar \textit{placement} $\rightarrow$ conectar VDD/VSS $\rightarrow$ \texttt{route\_eco} $\rightarrow$ recalcular temporización.
+\end{frame}
+
+\begin{frame}{$eco.tcl$}
+\begin{table}[htb]
+    \centering
+    \scriptsize
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{lll}
+        \toprule
+        Etapa & Celdas modificadas & Efecto \\
+        \midrule
+        \textit{Setup}                    & $300$ celdas a RVT & \textit{Slack} de $-0.0013$ a $+0.0060$ ns \\
+        \textit{Hold}                     & $133$ \texttt{DELL\_25} y $6$ cambios de umbral & \textit{Endpoints} que violan: $155 \rightarrow 66$ \\
+        \textit{Hold} tras \textit{setup} & $1$ \texttt{DELL\_25} y $3$ cambios de umbral & \textit{Endpoints} que violan: $66 \rightarrow 64$ \\
+        Ajuste fino                       & No se ejecutó & Sin \textit{setup} negativo \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{itemize}
+    \item Peor \textit{slack} de \textit{setup} final: $+0.0056$ ns, sin violaciones.
+    \item Los $64$ \textit{endpoints} de \textit{hold} restantes son rutas internas de las SRAM.
+\end{itemize}
+\end{frame}
+
+
+\subsection{Resultados}
+
+\begin{frame}{Resultados obtenidos con el diseño}
+\begin{table}[htb]
+    \centering
+    \scriptsize
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{lcccc}
+        \toprule
+        Especificación & Obtenido & Requerimiento & Margen & Cumple \\
+        \midrule
+        Violaciones de \textit{hold}                 & $128$             & $128$ (SRAM)           & $0.0\%$   & Sí \\
+        Violaciones de \textit{setup}                & $0$               & $0$                    & $0.0\%$   & Sí \\
+        SRAM macros correctamente implementadas      & $8$               & $8$                    & $0.0\%$   & Sí \\
+        IR drop VDD (\si{\milli\volt})               & $9.161$           & $< 20$                 & $-54.2\%$ & Sí \\
+        IR drop VSS (\si{\milli\volt})               & $9.296$           & $< 20$                 & $-53.5\%$ & Sí \\
+        Utilización (\%)                             & $49.80$           & $> 35$                 & $+14.80$  & Sí \\
+        Consumo de potencia (\si{\nano\watt})        & $1.50\times 10^7$ & $\leq 1.50\times 10^7$ & $0.0\%$   & Sí \\
+        Período del reloj (\si{\nano\second})        & $3.835$           & $< 7.5$                & $-48.9\%$ & Sí \\
+        Violaciones de enrutamiento                  & $11$              & $< 80$                 & $-86.3\%$ & Sí \\
+        \bottomrule
+    \end{tabular}
+    \caption{Resumen de especificaciones mínimas del diseño.}
+    \label{tab:especificaciones}
+\end{table}
+    
+\end{frame}
+
+\begin{frame}{Layout final}
+\centering
+\includegraphics[height=0.72\textheight]{images/006.png}
+\\[2pt]
+{\scriptsize \textcolor{AzulUCR}{Figura:} Layout final del diseño con las dimensiones del \textit{core}.}
+\end{frame}
+
+\begin{frame}{Rutas críticas}
+  \begin{columns}[c]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{images/007.png} \\
+      {\scriptsize \textbf{(a)} \textit{Setup}.}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{images/008.png} \\
+      {\scriptsize \textbf{(b)} \textit{Hold}.}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.15cm}
+  \centering
+  {\scriptsize \textcolor{AzulUCR}{Figura:} Ruta crítica de \textit{setup} y de \textit{hold} del diseño final.}
+\end{frame}
+
+\subsection{Conclusiones}
+\begin{frame}{Conclusiones y mejoras}
+  \small
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textcolor{AzulUCR}{\textbf{Conclusiones:}}
+      \begin{itemize}
+        \item Se cumplen todas las especificaciones mínimas.
+        \item El costo fue la potencia: de \SI{2.9}{\milli\watt} a \SI{15.0}{\milli\watt}.
+        \item El período mínimo lo fija el límite de potencia y no el \textit{timing}.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textcolor{AzulUCR}{\textbf{Mejoras:}}
+      \begin{itemize}
+        \item Repetir el análisis de IR drop con el consumo real de \SI{15}{\milli\watt}.
+        \item Revisar en la documentación de la SRAM para corregir violaciones de \textit{hold}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+
+  \vfill
+  \centering
+  {\large\bfseries\color{CelesteUCR} ¡Muchas gracias!}
+\end{frame}
